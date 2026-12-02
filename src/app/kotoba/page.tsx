@@ -20,7 +20,7 @@ export default function KotobaPage({ searchParams }: { searchParams: { level?: s
           Kotoba <span lang="ja" className="font-jp text-base font-medium text-brand-600 dark:text-brand-300">言葉</span>
         </h1>
         <Link
-  href="/kotoba/industri"
+  href="/kotoba/kerja"
   className="mb-4 inline-block rounded bg-orange-500 px-4 py-2 text-white hover:bg-orange-600"
 >
   🏭 Kosakata Industri (110 kata) →
