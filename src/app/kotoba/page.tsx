@@ -39,6 +39,14 @@ export default function KotobaPage({
        desc: "Rambu, instruksi darurat, budaya K3 & kuis.",
        count: 30,
      },
+             {
+       href: "/kotoba/keigo",
+       icon: "🙇",
+       title: "Keigo Praktis",
+       jp: "敬語",
+       desc: "Sonkeigo, kenjougo, frasa kantor & kuis.",
+       count: 30,
+     },
       ]}
     >
       <KotobaContent searchParams={searchParams} />
