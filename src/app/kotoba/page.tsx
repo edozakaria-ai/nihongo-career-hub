@@ -3,6 +3,7 @@ import { VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
 import { parseLevelParam } from "@/lib/params";
 import { KotobaSearch } from "@/components/kotoba/KotobaSearch";
+import Link from "next/link";
 
 export const metadata: Metadata = pageMetadata({
   title: "Kamus Kotoba Jepang–Indonesia",
@@ -18,6 +19,12 @@ export default function KotobaPage({ searchParams }: { searchParams: { level?: s
         <h1 className="flex items-baseline gap-2 text-2xl font-extrabold text-ink sm:text-3xl">
           Kotoba <span lang="ja" className="font-jp text-base font-medium text-brand-600 dark:text-brand-300">言葉</span>
         </h1>
+        <Link
+  href="/kotoba/industri"
+  className="mb-4 inline-block rounded bg-orange-500 px-4 py-2 text-white hover:bg-orange-600"
+>
+  🏭 Kosakata Industri (110 kata) →
+</Link>
         <p className="mt-1 text-ink-muted">Mesin pencarian kosakata. Kosakata tersimpan dan riwayat pencarian disimpan di perangkat ini.</p>
       </header>
       <KotobaSearch key={initialLevel} items={VOCABULARY} initialLevel={initialLevel} />
