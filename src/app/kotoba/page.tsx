@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
 import { parseLevelParam } from "@/lib/params";
-import { KotobaSearch } from "@/components/kotoba/KotobaSearch";
+import KotobaExplorer from "@/components/kotoba/KotobaExplorer";
+import VocabSearch from "../../components/VocabSearch";
 import Link from "next/link";
+import LevelGate from "../../components/LevelGate";
 
 export const metadata: Metadata = pageMetadata({
   title: "Kamus Kotoba Jepang–Indonesia",
@@ -11,7 +13,23 @@ export const metadata: Metadata = pageMetadata({
   path: "/kotoba",
 });
 
-export default function KotobaPage({ searchParams }: { searchParams: { level?: string | string[] } }) {
+export default function KotobaPage({
+  searchParams,
+}: {
+  searchParams: { level?: string };
+}) {
+  return (
+    <LevelGate
+      module="kotoba"
+      title="Kotoba"
+      jp="言葉"
+      counts={{ N5: 666, N4: 628, N3: 1644, N2: 1740 }}
+    >
+      <KotobaContent searchParams={searchParams} />
+    </LevelGate>
+  );
+}
+function KotobaContent({ searchParams }: { searchParams: { level?: string } }) {
   const initialLevel = parseLevelParam(searchParams.level);
   return (
     <div className="container py-8 sm:py-10">
