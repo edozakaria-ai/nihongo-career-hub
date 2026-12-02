@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
 import { parseLevelParam } from "@/lib/params";
-import KotobaExplorer from "@/components/kotoba/KotobaExplorer";
-import VocabSearch from "../../components/VocabSearch";
 import Link from "next/link";
 import LevelGate from "../../components/LevelGate";
 
