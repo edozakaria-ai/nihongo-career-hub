@@ -31,6 +31,14 @@ export default function KotobaPage({
           desc: "Produksi, maintenance, QC, gudang, K3, printing.",
           count: 110,
         },
+             {
+       href: "/kotoba/k3",
+       icon: "⛑️",
+       title: "K3 / Safety",
+       jp: "安全第一",
+       desc: "Rambu, instruksi darurat, budaya K3 & kuis.",
+       count: 30,
+     },
       ]}
     >
       <KotobaContent searchParams={searchParams} />
