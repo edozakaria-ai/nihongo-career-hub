@@ -3,11 +3,10 @@ import { VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
 import { parseLevelParam } from "@/lib/params";
 import { KotobaSearch } from "@/components/kotoba/KotobaSearch";
-import Link from "next/link";
 import LevelGate from "../../components/LevelGate";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Kamus Kotoba Jepang–Indonesia",
+  title: "Kamus Kotoba Jepang-Indonesia",
   description: "Cari kosakata bahasa Jepang dengan kanji, hiragana, katakana, romaji, Bahasa Indonesia, atau Inggris. Lengkap dengan level JLPT, contoh kalimat berfurigana, dan daftar simpan pribadi.",
   path: "/kotoba",
 });
@@ -23,11 +22,22 @@ export default function KotobaPage({
       title="Kotoba"
       jp="言葉"
       counts={{ N5: 666, N4: 628, N3: 1644, N2: 1740 }}
+      specials={[
+        {
+          href: "/kotoba/kerja",
+          icon: "🏭",
+          title: "Kosakata Industri",
+          jp: "工場の言葉",
+          desc: "Produksi, maintenance, QC, gudang, K3, printing.",
+          count: 110,
+        },
+      ]}
     >
       <KotobaContent searchParams={searchParams} />
     </LevelGate>
   );
 }
+
 function KotobaContent({ searchParams }: { searchParams: { level?: string } }) {
   const initialLevel = parseLevelParam(searchParams.level);
   return (
@@ -36,12 +46,6 @@ function KotobaContent({ searchParams }: { searchParams: { level?: string } }) {
         <h1 className="flex items-baseline gap-2 text-2xl font-extrabold text-ink sm:text-3xl">
           Kotoba <span lang="ja" className="font-jp text-base font-medium text-brand-600 dark:text-brand-300">言葉</span>
         </h1>
-        <Link
-  href="/kotoba/kerja"
-  className="mb-4 inline-block rounded bg-orange-500 px-4 py-2 text-white hover:bg-orange-600"
->
-  🏭 Kosakata Industri (110 kata) →
-</Link>
         <p className="mt-1 text-ink-muted">Mesin pencarian kosakata. Kosakata tersimpan dan riwayat pencarian disimpan di perangkat ini.</p>
       </header>
       <KotobaSearch key={initialLevel} items={VOCABULARY} initialLevel={initialLevel} />
