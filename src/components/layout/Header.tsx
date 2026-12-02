@@ -23,6 +23,79 @@ const LESSONS = [
 const LESSON_HREFS = LESSONS.map((l) => l.href);
 const isLesson = (href: string) => LESSON_HREFS.includes(href);
 
+/* ---------- PWA: daftarkan service worker + tombol "Pasang Aplikasi" ---------- */
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
+function usePwaInstall() {
+  const [deferred, setDeferred] = useState<InstallPromptEvent | null>(null);
+  const [isIos, setIsIos] = useState(false);
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    // Daftarkan service worker (hanya di production)
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setInstalled(standalone);
+    setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
+
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferred(e as InstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setDeferred(null);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const install = async () => {
+    if (deferred) {
+      await deferred.prompt();
+      await deferred.userChoice;
+      setDeferred(null);
+    } else if (isIos) {
+      alert("Di iPhone/iPad: ketuk tombol Bagikan (kotak dengan panah ke atas) di Safari, lalu pilih \"Tambah ke Layar Utama\".");
+    }
+  };
+
+  const canInstall = !installed && (deferred !== null || isIos);
+  return { canInstall, install };
+}
+
+function InstallButton({ className }: { className?: string }) {
+  const { canInstall, install } = usePwaInstall();
+  if (!canInstall) return null;
+  return (
+    <button
+      type="button"
+      onClick={install}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-lg border border-brand-500/40 px-3 py-1.5 text-sm font-semibold text-brand-600 transition-colors hover:bg-brand-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-300",
+        className,
+      )}
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" />
+      </svg>
+      Pasang Aplikasi
+    </button>
+  );
+}
+
 /** Menu "Pelajaran ▾" (desktop): muncul saat kursor diarahkan, atau saat diklik */
 function LessonDropdown({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
@@ -188,6 +261,7 @@ export function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          <InstallButton className="hidden md:inline-flex" />
           <ThemeToggle />
           <Link href="/login" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>Masuk</Link>
           <Link href="/register" className={buttonClass("primary", "sm", "hidden sm:inline-flex")}>Daftar</Link>
@@ -210,6 +284,9 @@ export function Header() {
       {open && (
         <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in border-t border-line bg-surface lg:hidden">
           <div className="container py-3">
+            {/* Tombol pasang aplikasi (HP) */}
+            <InstallButton className="mb-3 w-full justify-center py-2.5 md:hidden" />
+
             {/* Grup Pelajaran (HP) */}
             <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">Pelajaran</p>
             <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4">
