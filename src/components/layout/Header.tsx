@@ -13,10 +13,107 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+// Isi menu "Pelajaran"
+const LESSONS = [
+  { href: "/kanji", label: "Kanji", jp: "漢", desc: "Huruf kanji N5–N2", color: "bg-emerald-500" },
+  { href: "/kotoba", label: "Kotoba", jp: "言", desc: "Kosakata & kosakata kerja", color: "bg-sky-500" },
+  { href: "/bunpou", label: "Bunpou", jp: "文", desc: "Pola tata bahasa", color: "bg-amber-500" },
+  { href: "/dokkai", label: "Dokkai", jp: "読", desc: "Latihan membaca", color: "bg-rose-500" },
+];
+const LESSON_HREFS = LESSONS.map((l) => l.href);
+const isLesson = (href: string) => LESSON_HREFS.includes(href);
+
+/** Menu "Pelajaran ▾" (desktop): muncul saat kursor diarahkan, atau saat diklik */
+function LessonDropdown({ pathname }: { pathname: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const active = LESSON_HREFS.some((h) => isActive(pathname, h));
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={ref}
+      className="relative"
+      onMouseEnter={() => {
+        if (timer.current) clearTimeout(timer.current);
+        setOpen(true);
+      }}
+      onMouseLeave={() => {
+        timer.current = setTimeout(() => setOpen(false), 150);
+      }}
+    >
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+          active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink-muted hover:text-brand-600",
+        )}
+      >
+        Pelajaran
+        <svg viewBox="0 0 20 20" className={cn("h-4 w-4 transition-transform", open && "rotate-180")} fill="currentColor" aria-hidden="true">
+          <path d="M5.3 7.3a1 1 0 011.4 0L10 10.6l3.3-3.3a1 1 0 111.4 1.4l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4z" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full z-50 pt-2">
+          <div className="animate-fade-in w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
+            {LESSONS.map((l) => {
+              const on = isActive(pathname, l.href);
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={on ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+                    on && "bg-surface-muted",
+                  )}
+                >
+                  <span lang="ja" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-jp text-lg font-bold text-white", l.color)}>
+                    {l.jp}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={cn("block text-sm font-semibold", on ? "text-brand-600 dark:text-brand-300" : "text-ink")}>{l.label}</span>
+                    <span className="block text-xs text-ink-muted">{l.desc}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Header() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Menu utama tanpa Kanji/Kotoba/Bunpou/Dokkai (dipindah ke "Pelajaran")
+  const firstLessonIndex = MAIN_NAV.findIndex((item) => isLesson(item.href));
+  const otherNav = MAIN_NAV.filter((item) => !isLesson(item.href));
 
   // Tutup menu mobile saat pindah halaman
   useEffect(() => setOpen(false), [pathname]);
@@ -33,6 +130,24 @@ export function Header() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+
+  const navLink = (item: { href: string; label: string }) => {
+    const active = isActive(pathname, item.href);
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+            active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink-muted hover:text-brand-600",
+          )}
+        >
+          {item.label}
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
@@ -52,23 +167,23 @@ export function Header() {
 
         <nav aria-label="Navigasi utama" className="ml-4 hidden flex-1 lg:block">
           <ul className="flex items-center gap-1">
-            {MAIN_NAV.map((item) => {
-              const active = isActive(pathname, item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-                      active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink-muted hover:text-brand-600",
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              );
+            {MAIN_NAV.map((item, i) => {
+              // Taruh "Pelajaran" di posisi menu pelajaran pertama
+              if (i === firstLessonIndex) {
+                return (
+                  <li key="pelajaran">
+                    <LessonDropdown pathname={pathname} />
+                  </li>
+                );
+              }
+              if (isLesson(item.href)) return null;
+              return navLink(item);
             })}
+            {firstLessonIndex === -1 && (
+              <li key="pelajaran">
+                <LessonDropdown pathname={pathname} />
+              </li>
+            )}
           </ul>
         </nav>
 
@@ -94,26 +209,52 @@ export function Header() {
 
       {open && (
         <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in border-t border-line bg-surface lg:hidden">
-          <ul className="container grid grid-cols-2 gap-1 py-3 sm:grid-cols-3">
-            {[...MAIN_NAV, ...ACCOUNT_NAV].map((item) => {
-              const active = isActive(pathname, item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-                      active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
-                    )}
-                  >
-                    {item.label}
-                    {item.jp && <span lang="ja" className="font-jp text-xs text-ink-muted">{item.jp}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="container py-3">
+            {/* Grup Pelajaran (HP) */}
+            <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">Pelajaran</p>
+            <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+              {LESSONS.map((l) => {
+                const active = isActive(pathname, l.href);
+                return (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+                        active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
+                      )}
+                    >
+                      <span lang="ja" className={cn("flex h-7 w-7 items-center justify-center rounded-md font-jp text-sm text-white", l.color)}>{l.jp}</span>
+                      {l.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Menu lainnya */}
+            <ul className="mt-3 grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
+              {[...otherNav, ...ACCOUNT_NAV].map((item) => {
+                const active = isActive(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+                        active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
+                      )}
+                    >
+                      {item.label}
+                      {item.jp && <span lang="ja" className="font-jp text-xs text-ink-muted">{item.jp}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </nav>
       )}
     </header>
