@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
 
 /**
- * LevelGate — tampilan awal pemilihan level (N5–N2) untuk tab Kanji, Kotoba, Bunpou.
- * Isi tab (children) baru ditampilkan setelah level dipilih.
- * Level tersimpan di URL (?level=N3).
+ * LevelGate — halaman awal tab Kanji / Kotoba / Bunpou.
+ * Bagian 1: pilih level JLPT (N5–N2, warna berbeda).
+ * Bagian 2: materi khusus (mis. Kosakata Industri), terpisah dari level.
+ * Isi tab (children) baru tampil setelah level dipilih (?level=N3).
  */
 
 export type JlptLevel = "N5" | "N4" | "N3" | "N2";
@@ -48,15 +50,25 @@ const STYLE: Record<JlptLevel, { card: string; badge: string; label: string; des
 
 const UNIT: Record<string, string> = { kanji: "kanji", kotoba: "kata", bunpou: "pola" };
 
+export interface SpecialItem {
+  href: string;   // mis. "/kotoba/kerja"
+  icon?: string;  // mis. "🏭"
+  title: string;  // mis. "Kosakata Industri"
+  jp?: string;    // mis. "工場の言葉"
+  desc?: string;
+  count?: number;
+}
+
 interface Props {
   module: "kanji" | "kotoba" | "bunpou";
   title: string;
   jp?: string;
   counts?: Partial<Record<JlptLevel, number>>;
+  specials?: SpecialItem[]; // kartu materi khusus di halaman awal
   children: ReactNode;
 }
 
-export default function LevelGate({ module, title, jp, counts, children }: Props) {
+export default function LevelGate({ module, title, jp, counts, specials, children }: Props) {
   const [level, setLevel] = useState<JlptLevel | "all" | null>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -101,15 +113,18 @@ export default function LevelGate({ module, title, jp, counts, children }: Props
     );
   }
 
-  // Tampilan awal: kartu level berwarna
+  // Halaman awal
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-bold">
         {title} {jp && <span className="text-lg text-orange-500">{jp}</span>}
       </h1>
-      <p className="mt-1 text-gray-400">Pilih level untuk mulai belajar.</p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Bagian 1: Level JLPT */}
+      <h2 className="mt-6 text-lg font-bold">📚 Pilih Level JLPT</h2>
+      <p className="text-sm text-gray-400">Belajar bertahap sesuai level.</p>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {LEVELS.map((l) => {
           const s = STYLE[l];
           return (
@@ -138,10 +153,44 @@ export default function LevelGate({ module, title, jp, counts, children }: Props
       <button
         type="button"
         onClick={() => choose("all")}
-        className="mt-6 text-sm text-gray-400 underline hover:text-white"
+        className="mt-4 text-sm text-gray-400 underline hover:text-white"
       >
         Lihat semua level sekaligus
       </button>
+
+      {/* Bagian 2: Materi khusus */}
+      {specials && specials.length > 0 && (
+        <section className="mt-10 border-t border-white/10 pt-8">
+          <h2 className="text-lg font-bold">⭐ {title} Khusus</h2>
+          <p className="text-sm text-gray-400">Materi tematik untuk dunia kerja, tidak dibagi per level.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {specials.map((sp) => (
+              <Link
+                key={sp.href}
+                href={sp.href}
+                className="group flex gap-4 rounded-2xl border-2 border-violet-500/40 bg-violet-500/10 p-5 transition hover:border-violet-400 hover:bg-violet-500/20"
+              >
+                {sp.icon && <span className="text-4xl">{sp.icon}</span>}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-lg font-bold">{sp.title}</span>
+                    {sp.jp && <span className="text-sm text-violet-300">{sp.jp}</span>}
+                  </div>
+                  {sp.desc && <p className="mt-1 text-sm text-gray-400">{sp.desc}</p>}
+                  <div className="mt-3 flex items-center gap-3 text-sm">
+                    {sp.count != null && (
+                      <span className="rounded-full bg-violet-500 px-2 py-0.5 text-xs font-bold text-white">
+                        {sp.count} {UNIT[module]}
+                      </span>
+                    )}
+                    <span className="font-semibold opacity-70 group-hover:opacity-100">Buka →</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
