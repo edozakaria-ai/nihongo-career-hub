@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { VOCABULARY } from "@/data";
 import { KOSAKATA_INDUSTRI } from "@/data/kerja/kosakata-industri";
+import { loadSaved, toggleSaved } from "@/lib/srs";
 
 /**
  * TranslateBar (dengan furigana otomatis) — cari kosakata (kamus lokal) + terjemah OTOMATIS saat mengetik.
@@ -528,6 +529,15 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
 
   const mic = useSpeechInput(from, setText);
 
+  // Kata yang disimpan ke dek ⭐ Hafalan
+  const [savedWords, setSavedWords] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const refresh = () => setSavedWords(new Set(loadSaved().map((w) => w.word)));
+    refresh();
+    window.addEventListener("nch-saved-change", refresh);
+    return () => window.removeEventListener("nch-saved-change", refresh);
+  }, []);
+
   // Otomatis ganti arah jika pengguna mengetik huruf Jepang
   useEffect(() => {
     if (!text) return;
@@ -814,6 +824,15 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {e.level && <span className="rounded bg-surface-muted px-1.5 py-0.5 text-xs font-bold text-ink">{e.level}</span>}
                   <span className="text-[10px] text-ink-muted">{e.source}</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleSaved({ word: e.word, reading: e.reading, meaning: e.meaning, en: e.en, level: e.level })}
+                    aria-label={savedWords.has(e.word) ? `Hapus ${e.word} dari hafalan` : `Simpan ${e.word} ke hafalan`}
+                    title={savedWords.has(e.word) ? "Tersimpan di Hafalan" : "Simpan ke Hafalan"}
+                    className={`text-base leading-none transition-colors ${savedWords.has(e.word) ? "text-violet-500" : "text-ink-muted hover:text-violet-500"}`}
+                  >
+                    {savedWords.has(e.word) ? "★" : "☆"}
+                  </button>
                   {canSpeak && (
                     <button type="button" onClick={() => speak(e.reading || e.word, "ja")} aria-label={`Dengar ${e.word}`} className="text-sm">
                       🔊
