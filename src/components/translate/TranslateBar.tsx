@@ -672,7 +672,12 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
 
       {/* Input & hasil */}
       <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <div className="relative">
+        {/* Kotak input: textarea + baris tombol berada DI DALAM satu kotak yang sama */}
+        <div
+          className={`flex min-h-[168px] flex-col overflow-hidden rounded-xl border bg-surface-muted transition-colors focus-within:border-brand-500 ${
+            mic.listening ? "border-red-500 ring-2 ring-red-500/30" : "border-line"
+          }`}
+        >
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
@@ -690,12 +695,12 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
                 ? "日本語を入力… (contoh: 確認してください)"
                 : "Ketik atau tekan 🎤 lalu bicara… (contoh: tolong cek mesin ini)"
             }
-            className={`w-full resize-none rounded-xl border bg-surface-muted p-3 pb-10 text-base text-ink outline-none focus:border-brand-500 ${
-              mic.listening ? "border-red-500 ring-2 ring-red-500/30" : "border-line"
-            }`}
+            className="block w-full flex-1 resize-none border-0 bg-transparent p-3 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted focus:ring-0"
           />
-          <div className="absolute bottom-2 left-2 right-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
-            <span className="flex items-center gap-2">
+
+          {/* Baris bawah — tinggi & gaya tombol sama persis dengan kotak hasil */}
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3">
+            <div className="flex min-w-0 items-center gap-2">
               {mic.supported && (
                 <button
                   type="button"
@@ -703,11 +708,13 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
                   aria-label={mic.listening ? "Berhenti merekam" : "Bicara untuk mengetik"}
                   aria-pressed={mic.listening}
                   title={mic.listening ? "Berhenti" : `Bicara (${LANG_LABEL[from]})`}
-                  className={`relative flex h-8 w-8 items-center justify-center rounded-full transition ${
-                    mic.listening ? "bg-red-500 text-white" : "bg-surface text-ink hover:bg-brand-500 hover:text-white"
+                  className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                    mic.listening
+                      ? "border-red-500 bg-red-500 text-white"
+                      : "border-line text-ink hover:border-brand-500 hover:text-brand-600"
                   }`}
                 >
-                  {mic.listening && <span className="absolute inset-0 animate-ping rounded-full bg-red-500/50" />}
+                  {mic.listening && <span className="absolute inset-0 animate-ping rounded-lg bg-red-500/40" />}
                   <svg viewBox="0 0 24 24" className="relative h-4 w-4" fill="currentColor" aria-hidden="true">
                     {mic.listening ? (
                       <rect x="7" y="7" width="10" height="10" rx="2" />
@@ -718,13 +725,13 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
                 </button>
               )}
               {mic.listening ? (
-                <span className="font-semibold text-red-500">Mendengarkan ({LANG_LABEL[from]})…</span>
+                <span className="truncate text-xs font-semibold text-red-500">Mendengarkan ({LANG_LABEL[from]})…</span>
               ) : (
-                <span>
+                <span className="text-xs tabular-nums text-ink-muted">
                   {text.length}/{MAX_CHARS}
                 </span>
               )}
-            </span>
+            </div>
             {text && (
               <button
                 type="button"
@@ -734,7 +741,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
                   setResult("");
                   setError("");
                 }}
-                className="hover:text-brand-600"
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 text-sm text-ink transition-colors hover:border-brand-500 hover:text-brand-600"
               >
                 ✕ Hapus
               </button>
@@ -742,7 +749,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
           </div>
         </div>
 
-        <div aria-live="polite" className="relative flex min-h-[96px] flex-col rounded-xl border border-line bg-surface-muted p-3">
+        <div aria-live="polite" className="relative flex min-h-[168px] flex-col overflow-hidden rounded-xl border border-line bg-surface-muted p-3 pb-0">
           {/* Indikator kecil saat sedang menerjemahkan (hasil lama tetap terlihat) */}
           {loading && (
             <span className="absolute right-3 top-2 flex items-center gap-1 text-xs text-ink-muted">
@@ -752,7 +759,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
           )}
 
           {error ? (
-            <p className="text-sm text-red-500">{error}</p>
+            <p className="pb-3 text-sm text-red-500">{error}</p>
           ) : result ? (
             <>
               <p
@@ -763,19 +770,19 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
               >
                 {to === "ja" && furi ? <RubyText parts={furi} /> : result}
               </p>
-              <div className="mt-2 flex justify-end gap-2 text-sm">
+              <div className="-mx-3 flex h-12 shrink-0 items-center justify-end gap-2 px-3 text-sm">
                 {canSpeak && (
-                  <button type="button" onClick={() => speak(result, to)} className="rounded-lg border border-line px-2.5 py-1 text-ink hover:border-brand-500">
+                  <button type="button" onClick={() => speak(result, to)} className="flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-ink transition-colors hover:border-brand-500 hover:text-brand-600">
                     🔊 Dengar
                   </button>
                 )}
-                <button type="button" onClick={copy} className="rounded-lg border border-line px-2.5 py-1 text-ink hover:border-brand-500">
+                <button type="button" onClick={copy} className="flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-ink transition-colors hover:border-brand-500 hover:text-brand-600">
                   {copied ? "✓ Tersalin" : "📋 Salin"}
                 </button>
               </div>
             </>
           ) : (
-            !loading && <p className="text-sm text-ink-muted">Terjemahan muncul otomatis saat Anda mengetik.</p>
+            !loading && <p className="pb-3 text-sm text-ink-muted">Terjemahan muncul otomatis saat Anda mengetik.</p>
           )}
         </div>
       </div>
