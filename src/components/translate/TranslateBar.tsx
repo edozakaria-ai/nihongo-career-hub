@@ -21,32 +21,77 @@ const DEBOUNCE_MS = 700; // jeda setelah berhenti mengetik sebelum menerjemahkan
 const KUROMOJI_JS = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
 const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
 
-type KToken = { surface_form: string; reading?: string };
-type Tokenizer = { tokenize: (t: string) => KToken[] };
 type RubyPart = { text: string; rt?: string };
+type Tok = [string, string]; // [surface, reading katakana]
 
-let tokenizerPromise: Promise<Tokenizer> | null = null;
-
-function loadTokenizer(): Promise<Tokenizer> {
-  if (tokenizerPromise) return tokenizerPromise;
-  tokenizerPromise = new Promise<Tokenizer>((resolve, reject) => {
-    const w = window as unknown as { kuromoji?: { builder: (o: { dicPath: string }) => { build: (cb: (err: unknown, t: Tokenizer) => void) => void } } };
-    const build = () => {
-      if (!w.kuromoji) return reject(new Error("kuromoji tidak tersedia"));
-      w.kuromoji.builder({ dicPath: KUROMOJI_DICT }).build((err, t) => (err ? reject(err) : resolve(t)));
-    };
-    if (w.kuromoji) return build();
-    const sc = document.createElement("script");
-    sc.src = KUROMOJI_JS;
-    sc.async = true;
-    sc.onload = build;
-    sc.onerror = () => reject(new Error("Gagal memuat kuromoji"));
-    document.head.appendChild(sc);
-  }).catch((e) => {
-    tokenizerPromise = null; // izinkan coba lagi nanti
-    throw e;
+/*
+ * PENTING: kuromoji dijalankan di Web Worker (thread terpisah).
+ * Memuat kamusnya (beberapa MB) sangat berat; kalau dijalankan di thread utama,
+ * seluruh halaman membeku (tombol tidak bisa diklik). Di worker, halaman tetap lancar.
+ */
+const WORKER_SRC = `
+importScripts("${KUROMOJI_JS}");
+var tk = null, waiting = [], building = false, failed = false;
+function reply(m) {
+  if (failed) { postMessage({ id: m.id, error: true }); return; }
+  if (!tk) { waiting.push(m); build(); return; }
+  if (m.text == null) { postMessage({ id: m.id, ready: true }); return; }
+  try {
+    var t = tk.tokenize(m.text).map(function (x) { return [x.surface_form, x.reading || ""]; });
+    postMessage({ id: m.id, tokens: t });
+  } catch (e) { postMessage({ id: m.id, error: true }); }
+}
+function build() {
+  if (building) return;
+  building = true;
+  kuromoji.builder({ dicPath: "${KUROMOJI_DICT}" }).build(function (err, t) {
+    var w = waiting; waiting = [];
+    if (err) { failed = true; w.forEach(function (m) { postMessage({ id: m.id, error: true }); }); return; }
+    tk = t; w.forEach(reply);
   });
-  return tokenizerPromise;
+}
+onmessage = function (e) { reply(e.data); };
+`;
+
+let worker: Worker | null = null;
+let workerBroken = false;
+let reqSeq = 0;
+const pending = new Map<number, { resolve: (t: Tok[] | null) => void }>();
+
+function getWorker(): Worker | null {
+  if (workerBroken || typeof window === "undefined" || typeof Worker === "undefined") return null;
+  if (worker) return worker;
+  try {
+    const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+    worker = new Worker(url);
+    worker.onmessage = (e: MessageEvent) => {
+      const { id, tokens } = e.data || {};
+      const p = pending.get(id);
+      if (!p) return;
+      pending.delete(id);
+      p.resolve(tokens ?? null);
+    };
+    worker.onerror = () => {
+      workerBroken = true;
+      pending.forEach((p) => p.resolve(null));
+      pending.clear();
+    };
+  } catch {
+    workerBroken = true;
+    return null;
+  }
+  return worker;
+}
+
+// Kirim teks ke worker, terima token. null = belum/tidak tersedia (pakai furigana instan saja)
+function tokenizeInWorker(text: string | null): Promise<Tok[] | null> {
+  const w = getWorker();
+  if (!w) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const id = ++reqSeq;
+    pending.set(id, { resolve });
+    w.postMessage({ id, text });
+  });
 }
 
 const isKanji = (c: string) => /[\u3400-\u9fff\u3005]/.test(c);
@@ -120,13 +165,10 @@ function quickFurigana(text: string): RubyPart[] {
   return out;
 }
 
-// Mulai memuat kuromoji di latar belakang (saat browser sedang santai)
+// Siapkan kamus kuromoji di worker (tidak membekukan halaman)
 function preloadTokenizer() {
   if (typeof window === "undefined") return;
-  const start = () => loadTokenizer().catch(() => {});
-  const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
-  if (w.requestIdleCallback) w.requestIdleCallback(start, { timeout: 2500 });
-  else setTimeout(start, 1200);
+  setTimeout(() => void tokenizeInWorker(null), 1500);
 }
 
 function useFurigana(text: string, enabled: boolean): RubyPart[] | null {
@@ -140,12 +182,10 @@ function useFurigana(text: string, enabled: boolean): RubyPart[] | null {
     let alive = true;
     // 1) langsung tampilkan furigana dari kamus lokal
     setParts(quickFurigana(text));
-    // 2) ganti dengan hasil kuromoji yang lebih lengkap begitu siap
-    loadTokenizer()
-      .then((tk) => {
-        if (alive) setParts(tk.tokenize(text).flatMap((t) => alignRuby(t.surface_form, t.reading)));
-      })
-      .catch(() => {});
+    // 2) ganti dengan hasil kuromoji (dari worker) yang lebih lengkap
+    tokenizeInWorker(text).then((toks) => {
+      if (alive && toks) setParts(toks.flatMap(([sf, rd]) => alignRuby(sf, rd)));
+    });
     return () => {
       alive = false;
     };
@@ -453,7 +493,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
-            onFocus={() => loadTokenizer().catch(() => {})}
+            onFocus={() => void tokenizeInWorker(null)}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={(e) => {
               setComposing(false);
