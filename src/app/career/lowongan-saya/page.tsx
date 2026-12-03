@@ -7,6 +7,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useUser } from "@/components/auth/useUser";
 import { forumError } from "@/lib/forum";
 import { JOB_SELECT, STATUS_INFO, type Job, formatSalary, postedAgo } from "@/lib/career";
+import { ApplyDomainsAdmin } from "@/components/career/ApplyDomainsAdmin";
 
 export default function MyJobsPage() {
   const router = useRouter();
@@ -72,17 +73,17 @@ export default function MyJobsPage() {
     );
   }
 
+  const btn = "flex h-9 items-center rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:border-brand-500 disabled:opacity-50";
+
   return (
     <main className="container max-w-3xl py-6 sm:py-10">
-      <Link href="/career" className="text-sm text-ink-muted hover:text-brand-600">← Kembali ke Career</Link>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-ink">Lowongan Saya</h1>
         <Link href="/career/pasang-lowongan" className="flex h-11 items-center rounded-xl bg-brand-500 px-5 font-semibold text-white hover:bg-brand-600">＋ Pasang Lowongan</Link>
       </div>
 
       {err && <p role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-300">{err}</p>}
 
-      {/* Antrean persetujuan (admin) */}
       {staff && (
         <section className="mt-6 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
           <h2 className="text-lg font-bold text-ink">🛡️ Antrean persetujuan ({pending.length})</h2>
@@ -107,7 +108,6 @@ export default function MyJobsPage() {
         </section>
       )}
 
-      {/* Lowongan milik saya */}
       {jobs.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-line p-10 text-center">
           <div className="text-4xl">🏢</div>
@@ -130,17 +130,20 @@ export default function MyJobsPage() {
                 <p className="mt-1 text-xs text-ink-muted">
                   Diposting {postedAgo(j.created_at)} · berlaku sampai {new Date(j.expires_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
                 </p>
-                {j.status === "removed" && j.status_reason && <p className="mt-2 text-sm text-red-500">{j.status_reason}</p>}
+                {j.status_reason && (j.status === "removed" || j.status === "closed") && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">ℹ️ {j.status_reason}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {j.status === "closed" && <button type="button" disabled={busyId === j.id} onClick={() => setStatus(j.id, "open")} className="h-9 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:border-brand-500 disabled:opacity-50">↻ Buka kembali</button>}
-                  {(j.status === "published" || j.status === "pending") && <button type="button" disabled={busyId === j.id} onClick={() => setStatus(j.id, "closed")} className="h-9 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:border-brand-500 disabled:opacity-50">🔒 Tutup lowongan</button>}
-                  <button type="button" disabled={busyId === j.id} onClick={() => remove(j.id)} className="h-9 rounded-lg border border-line px-3 text-sm font-semibold text-red-500 hover:border-red-500 disabled:opacity-50">🗑 Hapus</button>
+                  {j.status !== "removed" && <Link href={`/career/edit/${j.id}`} className={`${btn} !border-brand-500/50 text-brand-600 dark:text-brand-300`}>✏️ Edit</Link>}
+                  {j.status === "closed" && <button type="button" disabled={busyId === j.id} onClick={() => setStatus(j.id, "open")} className={btn}>↻ Buka kembali</button>}
+                  {(j.status === "published" || j.status === "pending") && <button type="button" disabled={busyId === j.id} onClick={() => setStatus(j.id, "closed")} className={btn}>🔒 Tutup</button>}
+                  <button type="button" disabled={busyId === j.id} onClick={() => remove(j.id)} className={`${btn} text-red-500 hover:!border-red-500`}>🗑 Hapus</button>
                 </div>
               </li>
             );
           })}
         </ul>
       )}
+
+      {staff && <ApplyDomainsAdmin />}
     </main>
   );
 }

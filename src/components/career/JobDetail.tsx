@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { PostBody } from "@/components/forum/ForumBits";
+import { useUser } from "@/components/auth/useUser";
 import { CONTACT_EMAIL } from "@/lib/info-situs";
 import { type Job, LEVEL_BG, applyLink, catOf, formatSalary, modeLabel, postedAgo, typeLabel } from "@/lib/career";
 
@@ -29,12 +31,14 @@ export function Chip({ children, tone = "plain" }: { children: React.ReactNode; 
 
 /** Detail lowongan — dipakai di panel kanan (laptop) dan halaman detail */
 export function JobDetail({ job }: { job: Job }) {
+  const { user } = useUser();
   const [copied, setCopied] = useState(false);
   const cat = catOf(job.category);
   const apply = applyLink(job);
   const company = job.company;
   const expired = new Date(job.expires_at).getTime() < Date.now();
   const open = job.status === "published" && !expired;
+  const mine = !!user && user.id === job.owner_id;
 
   const share = async () => {
     const url = `${window.location.origin}/career/posisi/${job.id}`;
@@ -97,7 +101,18 @@ export function JobDetail({ job }: { job: Job }) {
         <button type="button" onClick={share} className="flex h-12 items-center rounded-xl border border-line px-4 text-sm font-semibold text-ink transition-colors hover:border-brand-500">
           {copied ? "✓ Link tersalin" : "↗ Bagikan"}
         </button>
+        {mine && (
+          <Link href={`/career/edit/${job.id}`} className="flex h-12 items-center rounded-xl border border-brand-500/50 px-4 text-sm font-semibold text-brand-600 transition-colors hover:bg-brand-500/10 dark:text-brand-300">
+            ✏️ Edit lowongan
+          </Link>
+        )}
       </div>
+
+      {open && apply.external && apply.host && (
+        <p className="mt-2 text-xs text-ink-muted">
+          🔗 Anda akan diarahkan ke <b className="text-ink">{apply.host}</b>. Pastikan alamat situs sesuai sebelum mengisi data.
+        </p>
+      )}
 
       <section className="mt-6">
         <h3 className="mb-2 text-base font-bold text-ink">Deskripsi Pekerjaan</h3>

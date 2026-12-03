@@ -24,7 +24,7 @@ export type Job = {
   salary_max: number | null;
   description: string;
   requirements: string | null;
-  apply_method: "email" | "link" | "whatsapp";
+  apply_method: "email" | "link";
   apply_contact: string;
   status: JobStatus;
   status_reason: string | null;
@@ -85,25 +85,50 @@ export function formatSalary(min: number | null, max: number | null): string {
   return "Gaji dapat dinegosiasikan";
 }
 
-export function applyLink(job: Pick<Job, "apply_method" | "apply_contact" | "title">): { href: string; label: string; external: boolean } {
+/** Nama situs dari sebuah link, mis. "id.jobstreet.com" */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+export function applyLink(job: Pick<Job, "apply_method" | "apply_contact" | "title">): {
+  href: string;
+  label: string;
+  external: boolean;
+  host: string;
+} {
   if (job.apply_method === "email") {
     return {
       href: `mailto:${job.apply_contact}?subject=${encodeURIComponent(`Lamaran: ${job.title}`)}`,
       label: "Lamar via Email",
       external: false,
+      host: "",
     };
   }
-  if (job.apply_method === "whatsapp") {
-    let d = job.apply_contact.replace(/[^\d]/g, "");
-    if (d.startsWith("0")) d = `62${d.slice(1)}`;
-    return {
-      href: `https://wa.me/${d}?text=${encodeURIComponent(`Halo, saya tertarik dengan lowongan "${job.title}".`)}`,
-      label: "Lamar via WhatsApp",
-      external: true,
-    };
-  }
-  return { href: job.apply_contact, label: "Lamar Sekarang", external: true };
+  return { href: job.apply_contact, label: "Lamar Sekarang", external: true, host: hostOf(job.apply_contact) };
 }
+
+/**
+ * Pemeriksa link lamaran di browser — aturannya SAMA dengan database (is_allowed_apply_url).
+ * Database tetap pemeriksa utama; ini hanya untuk memberi tahu pengguna lebih cepat.
+ */
+export function isAllowedApplyUrl(url: string, domains: string[]): boolean {
+  const u = url.trim();
+  if (!u || u.length > 300 || /\s/.test(u)) return false;
+  const m = u.match(/^https:\/\/([^/?#]+)/i);
+  if (!m) return false;
+  const host = m[1].toLowerCase();
+  if (/[@:]/.test(host)) return false;
+  if (/^[0-9.]+$/.test(host)) return false;
+  if (host.includes("xn--")) return false;
+  if (host.endsWith(".") || host.startsWith(".") || host.includes("..")) return false;
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+export type ApplyDomain = { domain: string; name: string };
 
 export const STATUS_INFO: Record<JobStatus, { label: string; cls: string }> = {
   published: { label: "Tayang", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
