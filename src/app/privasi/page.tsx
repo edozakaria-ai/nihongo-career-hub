@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { LegalPage } from "@/components/other/LegalPage";
-import { CONTACT_EMAIL, LEGAL_UPDATED, SITE_NAME } from "@/lib/site";
+import { CONTACT_EMAIL, SITE_NAME } from "@/lib/site";
+const LEGAL_UPDATED = "3 Desember 2026";
 
 export const metadata: Metadata = pageMetadata({
   title: "Kebijakan Privasi",
