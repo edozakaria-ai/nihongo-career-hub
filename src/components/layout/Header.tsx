@@ -261,7 +261,6 @@ export function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <InstallButton className="hidden md:inline-flex" />
           <ThemeToggle />
           <Link href="/login" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>Masuk</Link>
           <Link href="/register" className={buttonClass("primary", "sm", "hidden sm:inline-flex")}>Daftar</Link>
