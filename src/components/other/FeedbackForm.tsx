@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CONTACT_EMAIL } from "@/lib/site";
+import { CONTACT_EMAIL } from "@/lib/info-situs";
 
 const TYPES = [
   { k: "saran", label: "💡 Saran fitur" },
@@ -22,7 +22,6 @@ export default function FeedbackForm() {
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    // isi otomatis halaman sebelumnya & info perangkat (membantu melacak bug)
     if (document.referrer.startsWith(location.origin)) setPage(new URL(document.referrer).pathname);
     setDevice(`${navigator.userAgent} · layar ${window.innerWidth}×${window.innerHeight}`);
   }, []);

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
-import { COMMUNITY_LINKS } from "@/lib/site";
+import { COMMUNITY_LINKS } from "@/lib/info-situs";
 
 export const metadata: Metadata = pageMetadata({
   title: "Komunitas",

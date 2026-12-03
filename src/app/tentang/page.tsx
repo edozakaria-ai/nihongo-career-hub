@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 import { LegalPage } from "@/components/other/LegalPage";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME } from "@/lib/info-situs";
 
 export const metadata: Metadata = pageMetadata({
   title: "Tentang Kami",
