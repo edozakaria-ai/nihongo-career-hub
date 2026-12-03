@@ -329,12 +329,14 @@ async function translate(text: string, from: Lang, to: Lang, signal: AbortSignal
 }
 
 /* ---------- Suara → Tulisan (Web Speech API bawaan browser) ---------- */
-type SRResult = { isFinal: boolean; 0: { transcript: string } };
+type SRAlt = { transcript: string; confidence: number };
+type SRResult = { isFinal: boolean; length: number; [i: number]: SRAlt };
 type SREvent = { resultIndex: number; results: ArrayLike<SRResult> };
 type SRInstance = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives: number;
   onresult: ((e: SREvent) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -346,71 +348,160 @@ type SRCtor = new () => SRInstance;
 
 const SPEECH_LANG: Record<Lang, string> = { id: "id-ID", ja: "ja-JP", en: "en-US" };
 
+// Pilih alternatif dengan tingkat keyakinan tertinggi
+function bestAlt(r: SRResult): string {
+  let best = r[0]?.transcript ?? "";
+  let conf = r[0]?.confidence ?? 0;
+  for (let i = 1; i < r.length; i++) {
+    if ((r[i]?.confidence ?? 0) > conf) {
+      conf = r[i].confidence;
+      best = r[i].transcript;
+    }
+  }
+  return best.trim();
+}
+
+const norm = (t: string) => t.toLowerCase().replace(/[\s、。,.!?！？]/g, "");
+
+// Gabungkan potongan hasil tanpa pengulangan (bug Chrome Android: hasil baru mengulang hasil lama)
+function mergeSegments(segs: string[], sep: string): string {
+  let out = "";
+  for (const seg of segs) {
+    if (!seg) continue;
+    const a = norm(out);
+    const b = norm(seg);
+    if (!a) out = seg;
+    else if (b.startsWith(a)) out = seg; // segmen baru sudah memuat yang lama → ganti
+    else if (a.endsWith(b) || a.includes(b)) continue; // segmen sudah ada → lewati
+    else out = out + sep + seg;
+  }
+  return out;
+}
+
+// Rapikan: hapus kata yang berulang berturut-turut ("tolong tolong cek" → "tolong cek")
+function cleanTranscript(t: string, lang: Lang): string {
+  let s = t.replace(/\s+/g, " ").trim();
+  if (lang !== "ja") s = s.replace(/\b([\p{L}\p{N}']+)(\s+\1\b)+/giu, "$1");
+  else s = s.replace(/\s+/g, "");
+  return s;
+}
+
+const isMobileUA = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
 function useSpeechInput(lang: Lang, onText: (t: string) => void) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [micError, setMicError] = useState("");
   const recRef = useRef<SRInstance | null>(null);
-  const baseRef = useRef("");
+  const wantRef = useRef(false); // pengguna masih ingin merekam
+  const baseRef = useRef(""); // teks yang sudah pasti (dari sesi sebelumnya)
+  const sessionRef = useRef(""); // teks sesi saat ini
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
 
   useEffect(() => {
     const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
     setSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
-    return () => recRef.current?.abort();
+    return () => {
+      wantRef.current = false;
+      recRef.current?.abort();
+    };
   }, []);
 
-  const stop = () => recRef.current?.stop();
+  const sep = lang === "ja" ? "" : " ";
 
-  const start = (currentText: string) => {
+  const emit = () => {
+    const joined = [baseRef.current, sessionRef.current].filter(Boolean).join(sep);
+    onTextRef.current(cleanTranscript(joined, lang).slice(0, MAX_CHARS));
+  };
+
+  const startSession = () => {
     const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor) return;
-    recRef.current?.abort();
 
     const rec = new Ctor();
     rec.lang = SPEECH_LANG[lang];
-    rec.continuous = true;
-    rec.interimResults = true; // tulisan muncul sambil berbicara
-
-    const sep = lang === "ja" ? "" : " ";
-    baseRef.current = currentText.trim() ? currentText.trim() + sep : "";
-    let finalText = "";
+    // Di HP mode "continuous" sering membuat teks berulang → pakai sesi pendek yang diulang otomatis
+    rec.continuous = !isMobileUA();
+    rec.interimResults = true;
+    rec.maxAlternatives = 3;
+    sessionRef.current = "";
 
     rec.onresult = (e) => {
+      // Selalu susun ulang dari SEMUA hasil (bukan menambah) → tidak ada pengulangan
+      const finals: string[] = [];
       let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript + sep;
-        else interim += r[0].transcript;
+        const t = bestAlt(r);
+        if (r.isFinal) finals.push(t);
+        else interim = mergeSegments([interim, t], sep);
       }
-      onTextRef.current((baseRef.current + finalText + interim).slice(0, MAX_CHARS));
+      sessionRef.current = mergeSegments([mergeSegments(finals, sep), interim], sep);
+      emit();
     };
+
     rec.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return; // diam sebentar bukan error
       const msg: Record<string, string> = {
         "not-allowed": "Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser (ikon 🔒 di address bar).",
-        "service-not-allowed": "Izin mikrofon ditolak oleh browser.",
-        "no-speech": "Tidak ada suara terdeteksi. Coba bicara lebih dekat ke mikrofon.",
-        "audio-capture": "Mikrofon tidak ditemukan.",
+        "service-not-allowed": "Browser ini tidak mengizinkan pengenalan suara. Coba pakai Chrome.",
+        "audio-capture": "Mikrofon tidak ditemukan atau sedang dipakai aplikasi lain.",
         network: "Pengenalan suara butuh koneksi internet.",
+        "language-not-supported": "Bahasa ini belum didukung pengenalan suara di perangkat Anda.",
       };
-      if (e.error !== "aborted") setMicError(msg[e.error] ?? "Pengenalan suara gagal. Coba lagi.");
+      setMicError(msg[e.error] ?? "Pengenalan suara gagal. Coba lagi.");
+      wantRef.current = false;
     };
-    rec.onend = () => setListening(false);
+
+    rec.onend = () => {
+      // simpan hasil sesi ini sebagai teks pasti
+      if (sessionRef.current) {
+        baseRef.current = mergeSegments([baseRef.current, sessionRef.current], sep);
+        sessionRef.current = "";
+        emit();
+      }
+      if (wantRef.current) {
+        // lanjut merekam (HP memutus sesi setelah jeda)
+        try {
+          startSession();
+          return;
+        } catch {
+          /* jatuh ke bawah */
+        }
+      }
+      wantRef.current = false;
+      setListening(false);
+    };
 
     recRef.current = rec;
+    rec.start();
+  };
+
+  const start = (currentText: string) => {
+    recRef.current?.abort();
+    baseRef.current = currentText.trim();
+    sessionRef.current = "";
     setMicError("");
+    wantRef.current = true;
     try {
-      rec.start();
+      startSession();
       setListening(true);
     } catch {
+      wantRef.current = false;
       setListening(false);
     }
   };
 
+  const stop = () => {
+    wantRef.current = false;
+    recRef.current?.stop();
+  };
+
   // Hentikan rekaman jika bahasa asal diganti
   useEffect(() => {
+    wantRef.current = false;
     recRef.current?.abort();
     setListening(false);
   }, [lang]);
