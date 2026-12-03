@@ -25,7 +25,7 @@ export function Hero() {
             <ButtonLink href="/dashboard" size="lg" variant="outline" className="inline-flex items-center justify-center rounded-xl border-2 border-white bg-white px-6 py-3 font-semibold !text-gray-900 transition-colors duration-200 hover:border-gray-900 hover:bg-gray-900 hover:!text-white">
               Mulai Belajar
             </ButtonLink>
-            <ButtonLink href="/career" size="lg" variant="ghost" className="border border-white/60 text-white hover:bg-white/10 hover:text-white">
+            <ButtonLink href="/career" size="lg" variant="ghost" className="inline-flex items-center justify-center rounded-xl border-2 border-white/70 bg-transparent px-6 py-3 font-semibold !text-white transition-colors duration-200 hover:border-gray-900 hover:bg-gray-900">
               Cari Pekerjaan
             </ButtonLink>
           </div>
