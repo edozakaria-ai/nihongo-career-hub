@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ACCOUNT_NAV, MAIN_NAV } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { buttonClass } from "@/components/ui/Button";
+import { AuthButtons } from "@/components/auth/AuthButtons";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -25,7 +25,6 @@ const LESSONS: MenuItem[] = [
 ];
 
 // ===== Menu "Latihan" =====
-// Alamat "JLPT Test" diambil otomatis dari menu lama "Latihan JLPT" di constants
 const OLD_JLPT = MAIN_NAV.find((i) => /latihan|jlpt/i.test(i.label));
 const JLPT_HREF = OLD_JLPT?.href ?? "/latihan";
 
@@ -34,7 +33,7 @@ const PRACTICE: MenuItem[] = [
   { href: "/hafalan", label: "Hafalan", jp: "復", desc: "Flashcard pintar harian", color: "bg-indigo-500" },
 ];
 
-// ===== Menu "Other" (About Us punya sub-menu) =====
+// ===== Menu "Other" =====
 const ABOUT: MenuItem[] = [
   { href: "/tentang", label: "Perkenalan", jp: "紹", desc: "Tentang Nihongo Career Hub", color: "bg-brand-500" },
   { href: "/ketentuan", label: "Ketentuan Penggunaan", jp: "規", desc: "Aturan memakai layanan", color: "bg-slate-500" },
@@ -51,7 +50,7 @@ const flatHrefs = (items: MenuItem[]): string[] => items.flatMap((i) => (i.child
 const GROUPED_HREFS = [...flatHrefs(LESSONS), ...flatHrefs(PRACTICE), ...flatHrefs(OTHER)];
 const isGrouped = (href: string) => GROUPED_HREFS.includes(href);
 
-/* ---------- PWA: daftarkan service worker + tombol "Pasang Aplikasi" ---------- */
+/* ---------- PWA ---------- */
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -121,7 +120,7 @@ function InstallButton({ className }: { className?: string }) {
   );
 }
 
-/* ---------- Isi baris menu (ikon + judul + keterangan) ---------- */
+/* ---------- Baris menu ---------- */
 const rowClass =
   "flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
 
@@ -145,7 +144,6 @@ function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string
   );
 }
 
-/** Baris dengan sub-menu: sub-menu muncul di sebelah KIRI saat kursor diarahkan (atau diklik) */
 function SubMenu({ item, pathname }: { item: MenuItem; pathname: string }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,7 +181,6 @@ function SubMenu({ item, pathname }: { item: MenuItem; pathname: string }) {
   );
 }
 
-/** Menu dropdown (desktop): muncul saat kursor diarahkan, atau saat diklik */
 function NavDropdown({
   label,
   items,
@@ -268,7 +265,7 @@ function NavDropdown({
   );
 }
 
-/* ---------- Menu HP (di dalam ☰) ---------- */
+/* ---------- Menu HP ---------- */
 function MobileList({ title, items, pathname }: { title: string; items: MenuItem[]; pathname: string }) {
   if (!items.length) return null;
   return (
@@ -313,12 +310,13 @@ function MobileGroup({ title, items, pathname }: { title: string; items: MenuIte
   );
 }
 
+const AUTH_HREFS = ["/login", "/register", "/masuk", "/daftar"];
+
 export function Header() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Posisi dropdown mengikuti posisi menu lama
   const lessonIndex = MAIN_NAV.findIndex((item) => LESSONS.some((l) => l.href === item.href));
   const practiceIndex = OLD_JLPT ? MAIN_NAV.indexOf(OLD_JLPT) : -1;
   const otherNav = MAIN_NAV.filter((item) => !isGrouped(item.href) && item !== OLD_JLPT);
@@ -368,13 +366,12 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
-      {/* Strip atas bergaya e-commerce */}
       <div className="hidden bg-brand-500 text-white sm:block">
         <div className="container flex h-8 items-center justify-between text-xs">
           <p>🎯 Belajar 20 menit sehari sudah cukup untuk progres yang konsisten.</p>
           <nav aria-label="Tautan akun" className="flex items-center gap-4">
             <Link href="/career" className="hover:underline focus-visible:underline focus-visible:outline-none">Untuk Perusahaan</Link>
-            <Link href="/profil" className="hover:underline focus-visible:underline focus-visible:outline-none">Profil</Link>
+            <Link href="/akun" className="hover:underline focus-visible:underline focus-visible:outline-none">Akun Saya</Link>
           </nav>
         </div>
       </div>
@@ -392,7 +389,6 @@ export function Header() {
             })}
             {lessonIndex === -1 && lessonDropdown}
             {practiceIndex === -1 && practiceDropdown}
-            {/* "Other" selalu paling kanan; panelnya terbuka ke kiri agar tidak keluar layar */}
             <li key="other">
               <NavDropdown label="Other" items={OTHER} pathname={pathname} align="right" />
             </li>
@@ -402,8 +398,7 @@ export function Header() {
         <div className="ml-auto flex items-center gap-2">
           <InstallButton className="hidden md:inline-flex" />
           <ThemeToggle />
-          <Link href="/login" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>Masuk</Link>
-          <Link href="/register" className={buttonClass("primary", "sm", "hidden sm:inline-flex")}>Daftar</Link>
+          <AuthButtons />
           <button
             ref={menuButtonRef}
             type="button"
@@ -429,27 +424,32 @@ export function Header() {
             <MobileGroup title="Latihan" items={PRACTICE} pathname={pathname} />
             <MobileGroup title="Other" items={OTHER} pathname={pathname} />
 
-            {/* Menu lainnya */}
             <ul className="grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
-              {[...otherNav, ...ACCOUNT_NAV].map((item) => {
-                const active = isActive(pathname, item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-                        active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
-                      )}
-                    >
-                      {item.label}
-                      {item.jp && <span lang="ja" className="font-jp text-xs text-ink-muted">{item.jp}</span>}
-                    </Link>
-                  </li>
-                );
-              })}
+              {[...otherNav, ...ACCOUNT_NAV.filter((i) => !AUTH_HREFS.includes(i.href)), { href: "/akun", label: "Akun Saya", jp: "" }]
+                .filter((item, idx, arr) => arr.findIndex((x) => x.href === item.href) === idx)
+                .map((item) => {
+                  const active = isActive(pathname, item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+                          active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
+                        )}
+                      >
+                        {item.label}
+                        {"jp" in item && item.jp && <span lang="ja" className="font-jp text-xs text-ink-muted">{item.jp}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
             </ul>
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:hidden">
+              <Link href="/login" className="flex h-11 items-center justify-center rounded-xl border border-line text-sm font-semibold text-ink">Masuk</Link>
+              <Link href="/register" className="flex h-11 items-center justify-center rounded-xl bg-brand-500 text-sm font-semibold text-white">Daftar</Link>
+            </div>
           </div>
         </nav>
       )}
