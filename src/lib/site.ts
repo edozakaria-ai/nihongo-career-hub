@@ -1,17 +1,7 @@
-/**
- * Pengaturan umum situs — UBAH NILAI DI SINI.
- * Kosongkan ("") link komunitas yang belum ada; kartunya akan tampil "Segera hadir".
- */
-export const SITE_NAME = "Nihongo Career Hub";
-
-// Email tujuan untuk Saran & Laporan Bug
-export const CONTACT_EMAIL = "ganti-dengan-email-anda@gmail.com";
-
+export const CONTACT_EMAIL = "ganti-dengan-email-anda@gmail.com";   // ← email Anda
 export const COMMUNITY_LINKS = {
-  whatsapp: "", // contoh: "https://chat.whatsapp.com/xxxx"
-  telegram: "", // contoh: "https://t.me/xxxx"
-  discord: "", // contoh: "https://discord.gg/xxxx"
-  instagram: "", // contoh: "https://instagram.com/xxxx"
+  whatsapp: "",   // ← tempel link grup, mis. "https://chat.whatsapp.com/xxxx"
+  telegram: "",
+  discord: "",
+  instagram: "",
 };
-
-export const LEGAL_UPDATED = "3 Desember 2026";
