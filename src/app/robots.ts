@@ -1,9 +1,17 @@
 import type { MetadataRoute } from "next";
-import { SITE } from "@/lib/constants";
+
+// Aturan untuk mesin pencari — otomatis tersedia di /robots.txt
+const SITE_URL = "https://nihongo-career-hub-qpgz.vercel.app";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/profil", "/dashboard"] }],
-    sitemap: `${SITE.url}/sitemap.xml`,
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: ["/api/", "/login", "/register", "/profil", "/dashboard"],
+      },
+    ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }
