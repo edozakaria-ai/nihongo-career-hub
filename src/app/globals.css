@@ -57,3 +57,15 @@
     }
   }
 }
+/* ===== Tampilan HP: cegah halaman melebar ke samping ===== */
+html {
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem; /* agar judul tidak tertutup header */
+  -webkit-text-size-adjust: 100%;
+}
+@supports (overflow: clip) {
+  html { overflow-x: clip; }
+}
+/* hilangkan kotak biru saat tombol diketuk di HP */
+* { -webkit-tap-highlight-color: transparent; }
