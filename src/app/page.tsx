@@ -5,6 +5,7 @@ import { ModuleGrid } from "@/components/home/ModuleGrid";
 import { ProgressOverview } from "@/components/home/ProgressOverview";
 import { DailyWord } from "@/components/home/DailyWord";
 import { LatestJobs } from "@/components/home/LatestJobs";
+import TranslateBar from "@/components/translate/TranslateBar";
 import { DEMO_PROGRESS, JOBS, VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
 import { pickDaily } from "@/lib/utils";
@@ -25,6 +26,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <section className="container pt-8">
+        <TranslateBar compact />
+      </section>
       <ProgressOverview progress={DEMO_PROGRESS} />
       <LevelPicker />
       <ModuleGrid progress={DEMO_PROGRESS} />
