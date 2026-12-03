@@ -13,17 +13,29 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-// Isi menu "Pelajaran"
-const LESSONS = [
+type MenuItem = { href: string; label: string; jp: string; desc: string; color: string };
+
+// ===== Menu "Pelajaran" =====
+const LESSONS: MenuItem[] = [
   { href: "/kanji", label: "Kanji", jp: "漢", desc: "Huruf kanji N5–N2", color: "bg-emerald-500" },
   { href: "/kotoba", label: "Kotoba", jp: "言", desc: "Kosakata & kosakata kerja", color: "bg-sky-500" },
   { href: "/bunpou", label: "Bunpou", jp: "文", desc: "Pola tata bahasa", color: "bg-amber-500" },
   { href: "/dokkai", label: "Dokkai", jp: "読", desc: "Latihan membaca", color: "bg-rose-500" },
   { href: "/terjemah", label: "Terjemah", jp: "訳", desc: "Kamus & terjemah kalimat", color: "bg-violet-500" },
-  { href: "/hafalan", label: "Hafalan", jp: "復", desc: "Flashcard pintar harian", color: "bg-violet-500" },
 ];
-const LESSON_HREFS = LESSONS.map((l) => l.href);
-const isLesson = (href: string) => LESSON_HREFS.includes(href);
+
+// ===== Menu "Latihan" =====
+// Alamat "JLPT Test" diambil otomatis dari menu lama "Latihan JLPT" di constants
+const OLD_JLPT = MAIN_NAV.find((i) => /latihan|jlpt/i.test(i.label));
+const JLPT_HREF = OLD_JLPT?.href ?? "/latihan";
+
+const PRACTICE: MenuItem[] = [
+  { href: JLPT_HREF, label: "JLPT Test", jp: "試", desc: "Simulasi soal JLPT N5–N2", color: "bg-brand-500" },
+  { href: "/hafalan", label: "Hafalan", jp: "復", desc: "Flashcard pintar harian", color: "bg-indigo-500" },
+];
+
+const GROUPED_HREFS = [...LESSONS, ...PRACTICE].map((i) => i.href);
+const isGrouped = (href: string) => GROUPED_HREFS.includes(href);
 
 /* ---------- PWA: daftarkan service worker + tombol "Pasang Aplikasi" ---------- */
 type InstallPromptEvent = Event & {
@@ -37,11 +49,9 @@ function usePwaInstall() {
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    // Daftarkan service worker (hanya di production)
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -74,8 +84,7 @@ function usePwaInstall() {
     }
   };
 
-  const canInstall = !installed && (deferred !== null || isIos);
-  return { canInstall, install };
+  return { canInstall: !installed && (deferred !== null || isIos), install };
 }
 
 function InstallButton({ className }: { className?: string }) {
@@ -98,12 +107,12 @@ function InstallButton({ className }: { className?: string }) {
   );
 }
 
-/** Menu "Pelajaran ▾" (desktop): muncul saat kursor diarahkan, atau saat diklik */
-function LessonDropdown({ pathname }: { pathname: string }) {
+/** Menu dropdown (desktop): muncul saat kursor diarahkan, atau saat diklik */
+function NavDropdown({ label, items, pathname }: { label: string; items: MenuItem[]; pathname: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const active = LESSON_HREFS.some((h) => isActive(pathname, h));
+  const active = items.some((i) => isActive(pathname, i.href));
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -143,7 +152,7 @@ function LessonDropdown({ pathname }: { pathname: string }) {
           active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink-muted hover:text-brand-600",
         )}
       >
-        Pelajaran
+        {label}
         <svg viewBox="0 0 20 20" className={cn("h-4 w-4 transition-transform", open && "rotate-180")} fill="currentColor" aria-hidden="true">
           <path d="M5.3 7.3a1 1 0 011.4 0L10 10.6l3.3-3.3a1 1 0 111.4 1.4l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4z" />
         </svg>
@@ -152,7 +161,7 @@ function LessonDropdown({ pathname }: { pathname: string }) {
       {open && (
         <div className="absolute left-0 top-full z-50 pt-2">
           <div className="animate-fade-in w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
-            {LESSONS.map((l) => {
+            {items.map((l) => {
               const on = isActive(pathname, l.href);
               return (
                 <Link
@@ -181,19 +190,49 @@ function LessonDropdown({ pathname }: { pathname: string }) {
   );
 }
 
+/** Grup menu untuk HP (di dalam menu ☰) */
+function MobileGroup({ title, items, pathname }: { title: string; items: MenuItem[]; pathname: string }) {
+  return (
+    <div className="mb-3">
+      <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{title}</p>
+      <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+        {items.map((l) => {
+          const active = isActive(pathname, l.href);
+          return (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+                  active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
+                )}
+              >
+                <span lang="ja" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md font-jp text-sm text-white", l.color)}>
+                  {l.jp}
+                </span>
+                {l.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function Header() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Menu utama tanpa Kanji/Kotoba/Bunpou/Dokkai (dipindah ke "Pelajaran")
-  const firstLessonIndex = MAIN_NAV.findIndex((item) => isLesson(item.href));
-  const otherNav = MAIN_NAV.filter((item) => !isLesson(item.href));
+  // Posisi dropdown mengikuti posisi menu lama
+  const lessonIndex = MAIN_NAV.findIndex((item) => LESSONS.some((l) => l.href === item.href));
+  const practiceIndex = OLD_JLPT ? MAIN_NAV.indexOf(OLD_JLPT) : -1;
+  const otherNav = MAIN_NAV.filter((item) => !isGrouped(item.href) && item !== OLD_JLPT);
 
-  // Tutup menu mobile saat pindah halaman
   useEffect(() => setOpen(false), [pathname]);
 
-  // Tutup dengan tombol Escape dan kembalikan fokus ke tombol menu
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -224,6 +263,17 @@ export function Header() {
     );
   };
 
+  const lessonDropdown = (
+    <li key="pelajaran">
+      <NavDropdown label="Pelajaran" items={LESSONS} pathname={pathname} />
+    </li>
+  );
+  const practiceDropdown = (
+    <li key="latihan">
+      <NavDropdown label="Latihan" items={PRACTICE} pathname={pathname} />
+    </li>
+  );
+
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
       {/* Strip atas bergaya e-commerce */}
@@ -243,26 +293,18 @@ export function Header() {
         <nav aria-label="Navigasi utama" className="ml-4 hidden flex-1 lg:block">
           <ul className="flex items-center gap-1">
             {MAIN_NAV.map((item, i) => {
-              // Taruh "Pelajaran" di posisi menu pelajaran pertama
-              if (i === firstLessonIndex) {
-                return (
-                  <li key="pelajaran">
-                    <LessonDropdown pathname={pathname} />
-                  </li>
-                );
-              }
-              if (isLesson(item.href)) return null;
+              if (i === lessonIndex) return lessonDropdown;
+              if (i === practiceIndex) return practiceDropdown;
+              if (isGrouped(item.href) || item === OLD_JLPT) return null;
               return navLink(item);
             })}
-            {firstLessonIndex === -1 && (
-              <li key="pelajaran">
-                <LessonDropdown pathname={pathname} />
-              </li>
-            )}
+            {lessonIndex === -1 && lessonDropdown}
+            {practiceIndex === -1 && practiceDropdown}
           </ul>
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          <InstallButton className="hidden md:inline-flex" />
           <ThemeToggle />
           <Link href="/login" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>Masuk</Link>
           <Link href="/register" className={buttonClass("primary", "sm", "hidden sm:inline-flex")}>Daftar</Link>
@@ -285,34 +327,13 @@ export function Header() {
       {open && (
         <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in border-t border-line bg-surface lg:hidden">
           <div className="container py-3">
-            {/* Tombol pasang aplikasi (HP) */}
             <InstallButton className="mb-3 w-full justify-center py-2.5 md:hidden" />
 
-            {/* Grup Pelajaran (HP) */}
-            <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">Pelajaran</p>
-            <ul className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-              {LESSONS.map((l) => {
-                const active = isActive(pathname, l.href);
-                return (
-                  <li key={l.href}>
-                    <Link
-                      href={l.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-                        active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
-                      )}
-                    >
-                      <span lang="ja" className={cn("flex h-7 w-7 items-center justify-center rounded-md font-jp text-sm text-white", l.color)}>{l.jp}</span>
-                      {l.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <MobileGroup title="Pelajaran" items={LESSONS} pathname={pathname} />
+            <MobileGroup title="Latihan" items={PRACTICE} pathname={pathname} />
 
             {/* Menu lainnya */}
-            <ul className="mt-3 grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
               {[...otherNav, ...ACCOUNT_NAV].map((item) => {
                 const active = isActive(pathname, item.href);
                 return (
