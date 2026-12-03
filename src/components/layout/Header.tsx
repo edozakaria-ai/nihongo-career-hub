@@ -20,6 +20,7 @@ const LESSONS = [
   { href: "/bunpou", label: "Bunpou", jp: "文", desc: "Pola tata bahasa", color: "bg-amber-500" },
   { href: "/dokkai", label: "Dokkai", jp: "読", desc: "Latihan membaca", color: "bg-rose-500" },
   { href: "/terjemah", label: "Terjemah", jp: "訳", desc: "Kamus & terjemah kalimat", color: "bg-violet-500" },
+  { href: "/hafalan", label: "Hafalan", jp: "復", desc: "Flashcard pintar harian", color: "bg-violet-500" },
 ];
 const LESSON_HREFS = LESSONS.map((l) => l.href);
 const isLesson = (href: string) => LESSON_HREFS.includes(href);
