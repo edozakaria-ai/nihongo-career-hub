@@ -1,25 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { VOCABULARY } from "@/data";
 import { KOSAKATA_INDUSTRI } from "@/data/kerja/kosakata-industri";
 
 /**
- * TranslateBar — cari kosakata (kamus lokal) + terjemah kalimat (MyMemory API).
- * - Kamus: mencari di data VOCABULARY + Kosakata Industri (tanpa internet tambahan).
- * - Terjemah: memanggil api.mymemory.translated.net langsung dari browser.
- *   Gratis tanpa API key, kuota ±5.000 karakter/hari per pengguna (dihitung per IP).
+ * TranslateBar — cari kosakata (kamus lokal) + terjemah OTOMATIS saat mengetik.
+ * - Kamus: data VOCABULARY + Kosakata Industri (langsung, tanpa internet tambahan).
+ * - Terjemah: MyMemory API, dijalankan otomatis ±0,7 detik setelah berhenti mengetik.
+ *   Hasil disimpan (cache) agar teks yang sama tidak diterjemahkan ulang → hemat kuota.
  */
 
 type Lang = "id" | "ja" | "en";
 const LANG_LABEL: Record<Lang, string> = { id: "Indonesia", ja: "Jepang", en: "Inggris" };
 const MAX_CHARS = 500;
+const DEBOUNCE_MS = 700; // jeda setelah berhenti mengetik sebelum menerjemahkan
 
 /* ---------- Kamus lokal ---------- */
 type Entry = { word: string; reading: string; meaning: string; en: string; level: string; source: string };
 
-// Ambil field teks pertama yang tersedia (agar cocok dengan berbagai bentuk data)
 function pick(o: Record<string, unknown>, keys: string[]): string {
   for (const k of keys) {
     const v = o[k];
@@ -62,7 +62,8 @@ function searchDict(q: string): Entry[] {
   for (const e of DICT) {
     const fields = [e.word, e.reading, e.meaning.toLowerCase(), e.en.toLowerCase()];
     const isExact =
-      e.word === s || e.reading === s ||
+      e.word === s ||
+      e.reading === s ||
       e.meaning.toLowerCase().split(/[,;/、]\s*/).includes(s) ||
       e.en.toLowerCase().split(/[,;/]\s*/).includes(s);
     if (isExact) exact.push(e);
@@ -115,19 +116,19 @@ function decodeEntities(t: string): string {
     .replace(/&amp;/g, "&");
 }
 
-async function translate(text: string, from: Lang, to: Lang): Promise<string> {
+async function translate(text: string, from: Lang, to: Lang, signal: AbortSignal): Promise<string> {
   const parts = chunkText(text);
   const results: string[] = [];
   for (const p of parts) {
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(p)}&langpair=${from}|${to}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     if (!res.ok) throw new Error("Layanan terjemahan sedang sibuk. Coba lagi sebentar.");
     const data = await res.json();
     const out: string = data?.responseData?.translatedText ?? "";
     if (data?.quotaFinished || /MYMEMORY WARNING/i.test(out)) {
-      throw new Error("Kuota terjemahan gratis hari ini sudah habis. Coba lagi besok, atau gunakan pencarian kamus di bawah.");
+      throw new Error("Kuota terjemahan gratis hari ini sudah habis. Coba lagi besok — pencarian kamus di bawah tetap bisa dipakai.");
     }
-    if (Number(data?.responseStatus) !== 200) throw new Error("Terjemahan gagal. Coba ubah kalimatnya atau ulangi lagi.");
+    if (Number(data?.responseStatus) !== 200) throw new Error("Terjemahan gagal. Coba ubah kalimatnya.");
     results.push(decodeEntities(out));
   }
   return results.join(to === "ja" ? "" : " ").trim();
@@ -143,6 +144,10 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
+  const [composing, setComposing] = useState(false); // sedang mengetik dengan keyboard Jepang (IME)
+
+  const cache = useRef(new Map<string, string>());
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window), []);
 
@@ -156,17 +161,59 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
+  // ===== Terjemah otomatis saat mengetik =====
+  useEffect(() => {
+    const t = text.trim();
+    abortRef.current?.abort();
+
+    if (!t) {
+      setResult("");
+      setError("");
+      setLoading(false);
+      return;
+    }
+    if (composing) return; // tunggu sampai huruf Jepang selesai dikonversi
+
+    const key = `${from}|${to}|${t}`;
+    const hit = cache.current.get(key);
+    if (hit !== undefined) {
+      setResult(hit);
+      setError("");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
+    const timer = setTimeout(async () => {
+      try {
+        const out = await translate(t, from, to, ctrl.signal);
+        cache.current.set(key, out);
+        setResult(out);
+        setError("");
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return;
+        setError(e instanceof Error ? e.message : "Terjemahan gagal.");
+      } finally {
+        if (!ctrl.signal.aborted) setLoading(false);
+      }
+    }, DEBOUNCE_MS);
+
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [text, from, to, composing]);
+
   const dict = useMemo(() => searchDict(text), [text]);
 
   const swap = () => {
     setFrom(to);
     setTo(from);
-    if (result) {
-      setText(result);
-      setResult("");
-    }
+    if (result) setText(result);
   };
-
   const changeFrom = (l: Lang) => {
     setFrom(l);
     if (l === to) setTo(l === "ja" ? "id" : "ja");
@@ -174,21 +221,6 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   const changeTo = (l: Lang) => {
     setTo(l);
     if (l === from) setFrom(l === "ja" ? "id" : "ja");
-  };
-
-  const run = async () => {
-    const t = text.trim();
-    if (!t) return;
-    setLoading(true);
-    setError("");
-    setResult("");
-    try {
-      setResult(await translate(t, from, to));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Terjemahan gagal.");
-    } finally {
-      setLoading(false);
-    }
   };
 
   const copy = async () => {
@@ -218,7 +250,9 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
       className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-2 text-sm font-semibold text-ink outline-none focus:border-brand-500"
     >
       {(Object.keys(LANG_LABEL) as Lang[]).map((l) => (
-        <option key={l} value={l}>{LANG_LABEL[l]}</option>
+        <option key={l} value={l}>
+          {LANG_LABEL[l]}
+        </option>
       ))}
     </select>
   );
@@ -228,7 +262,9 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
       {compact && (
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
-            <span lang="ja" className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500 font-jp text-base text-white">訳</span>
+            <span lang="ja" className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500 font-jp text-base text-white">
+              訳
+            </span>
             Kamus & Terjemah
           </h2>
           <Link href="/terjemah" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">
@@ -257,31 +293,56 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run();
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={(e) => {
+              setComposing(false);
+              setText((e.target as HTMLTextAreaElement).value.slice(0, MAX_CHARS));
             }}
             rows={compact ? 3 : 5}
             placeholder={from === "ja" ? "日本語を入力… (contoh: 確認してください)" : "Ketik kata atau kalimat… (contoh: tolong cek mesin ini)"}
             className="w-full resize-none rounded-xl border border-line bg-surface-muted p-3 pb-8 text-base text-ink outline-none focus:border-brand-500"
           />
           <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-xs text-ink-muted">
-            <span>{text.length}/{MAX_CHARS}</span>
+            <span>
+              {text.length}/{MAX_CHARS}
+            </span>
             {text && (
-              <button type="button" onClick={() => { setText(""); setResult(""); setError(""); }} className="hover:text-brand-600">
+              <button
+                type="button"
+                onClick={() => {
+                  setText("");
+                  setResult("");
+                  setError("");
+                }}
+                className="hover:text-brand-600"
+              >
                 ✕ Hapus
               </button>
             )}
           </div>
         </div>
 
-        <div className="flex min-h-[96px] flex-col rounded-xl border border-line bg-surface-muted p-3">
-          {loading ? (
-            <p className="animate-pulse text-ink-muted">Menerjemahkan…</p>
-          ) : error ? (
+        <div aria-live="polite" className="relative flex min-h-[96px] flex-col rounded-xl border border-line bg-surface-muted p-3">
+          {/* Indikator kecil saat sedang menerjemahkan (hasil lama tetap terlihat) */}
+          {loading && (
+            <span className="absolute right-3 top-2 flex items-center gap-1 text-xs text-ink-muted">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" />
+              menerjemahkan
+            </span>
+          )}
+
+          {error ? (
             <p className="text-sm text-red-500">{error}</p>
           ) : result ? (
             <>
-              <p lang={to} className={`flex-1 whitespace-pre-wrap text-ink ${to === "ja" ? "font-jp text-lg" : "text-base"}`}>{result}</p>
+              <p
+                lang={to}
+                className={`flex-1 whitespace-pre-wrap text-ink transition-opacity ${loading ? "opacity-50" : ""} ${
+                  to === "ja" ? "font-jp text-lg" : "text-base"
+                }`}
+              >
+                {result}
+              </p>
               <div className="mt-2 flex justify-end gap-2 text-sm">
                 {canSpeak && (
                   <button type="button" onClick={() => speak(result, to)} className="rounded-lg border border-line px-2.5 py-1 text-ink hover:border-brand-500">
@@ -294,22 +355,12 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
               </div>
             </>
           ) : (
-            <p className="text-sm text-ink-muted">Hasil terjemahan muncul di sini.</p>
+            !loading && <p className="text-sm text-ink-muted">Terjemahan muncul otomatis saat Anda mengetik.</p>
           )}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-ink-muted">Terjemahan mesin — bisa kurang tepat untuk dokumen resmi.</p>
-        <button
-          type="button"
-          onClick={run}
-          disabled={!text.trim() || loading}
-          className="w-full rounded-xl bg-brand-500 px-5 py-2.5 font-semibold text-white transition hover:bg-brand-600 disabled:opacity-40 sm:w-auto"
-        >
-          {loading ? "Menerjemahkan…" : "Terjemahkan"}
-        </button>
-      </div>
+      <p className="mt-2 text-xs text-ink-muted">Terjemahan mesin — bisa kurang tepat untuk dokumen resmi.</p>
 
       {/* Hasil kamus */}
       {dict.length > 0 && (
@@ -320,8 +371,14 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
               <li key={`${e.word}-${i}`} className="flex items-start justify-between gap-2 rounded-xl border border-line p-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span lang="ja" className="font-jp text-xl font-bold text-ink">{e.word}</span>
-                    {e.reading && e.reading !== e.word && <span lang="ja" className="text-sm text-ink-muted">{e.reading}</span>}
+                    <span lang="ja" className="font-jp text-xl font-bold text-ink">
+                      {e.word}
+                    </span>
+                    {e.reading && e.reading !== e.word && (
+                      <span lang="ja" className="text-sm text-ink-muted">
+                        {e.reading}
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-ink">{e.meaning}</p>
                   {e.en && <p className="text-xs italic text-brand-600 dark:text-brand-300">{e.en}</p>}
