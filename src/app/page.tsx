@@ -28,7 +28,7 @@ export default function HomePage() {
       <ProgressOverview progress={DEMO_PROGRESS} />
       <LevelPicker />
       <ModuleGrid progress={DEMO_PROGRESS} />
-      <div className="container grid gap-8 py-10 lg:grid-cols-2">
+      <div className="container grid gap-8 py-10 lg:grid-cols-2 [&>*]:min-w-0">
         <DailyWord word={dailyWord} />
         <LatestJobs jobs={latestJobs} />
       </div>
