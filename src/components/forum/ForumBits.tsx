@@ -32,7 +32,12 @@ export function VideoEmbed({ embed }: { embed: Embed }) {
   if (!embed) return null;
   if (embed.kind === "link") {
     return (
-      <a href={embed.src} target="_blank" rel="noopener noreferrer nofollow" className="flex h-12 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:border-brand-500">
+      <a
+        href={embed.src}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="flex h-12 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:border-brand-500"
+      >
         ▶ Tonton video di TikTok
       </a>
     );
@@ -71,6 +76,7 @@ export function LikeButton({
   onChange: (liked: boolean, count: number) => void;
 }) {
   const [busy, setBusy] = useState(false);
+
   const toggle = async () => {
     if (!userId) {
       window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
@@ -79,22 +85,36 @@ export function LikeButton({
     const sb = getSupabase();
     if (!sb || busy) return;
     setBusy(true);
-    const col = target === "thread" ? "thread_id" : "reply_id";
     // tampilkan langsung (optimis), lalu simpan
     onChange(!liked, count + (liked ? -1 : 1));
-    const { error } = liked
-      ? await sb.from("forum_likes").delete().eq("user_id", userId).eq(col, id)
-      : await sb.from("forum_likes").insert({ [col]: id });
+
+    let error: { message: string } | null = null;
+    if (liked) {
+      const res =
+        target === "thread"
+          ? await sb.from("forum_likes").delete().eq("user_id", userId).eq("thread_id", id)
+          : await sb.from("forum_likes").delete().eq("user_id", userId).eq("reply_id", id);
+      error = res.error;
+    } else {
+      const res =
+        target === "thread"
+          ? await sb.from("forum_likes").insert({ thread_id: id })
+          : await sb.from("forum_likes").insert({ reply_id: id });
+      error = res.error;
+    }
     if (error) onChange(liked, count); // batalkan jika gagal
     setBusy(false);
   };
+
   return (
     <button
       type="button"
       onClick={toggle}
       aria-pressed={liked}
       className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-sm transition-colors ${
-        liked ? "border-rose-500/50 bg-rose-500/10 text-rose-600 dark:text-rose-300" : "border-line text-ink-muted hover:border-rose-500/50 hover:text-rose-500"
+        liked
+          ? "border-rose-500/50 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+          : "border-line text-ink-muted hover:border-rose-500/50 hover:text-rose-500"
       }`}
     >
       {liked ? "♥" : "♡"} <span className="tabular-nums">{count}</span>
@@ -115,11 +135,11 @@ export function ReportButton({ target, id, userId }: { target: "thread" | "reply
     if (!sb || !reason) return;
     setState("sending");
     setErr("");
-    const { error } = await sb.from("forum_reports").insert({
-      [target === "thread" ? "thread_id" : "reply_id"]: id,
-      reason,
-      note: note.trim() || null,
-    });
+    const cleanNote = note.trim() || null;
+    const { error } =
+      target === "thread"
+        ? await sb.from("forum_reports").insert({ thread_id: id, reason, note: cleanNote })
+        : await sb.from("forum_reports").insert({ reply_id: id, reason, note: cleanNote });
     if (error) {
       setErr(forumError(error.message));
       setState("idle");
@@ -145,7 +165,12 @@ export function ReportButton({ target, id, userId }: { target: "thread" | "reply
       </button>
 
       {open && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onClick={() => setOpen(false)}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          onClick={() => setOpen(false)}
+        >
           <div className="w-full max-w-md rounded-t-2xl border border-line bg-surface p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             {state === "done" ? (
               <div className="text-center">
@@ -161,7 +186,12 @@ export function ReportButton({ target, id, userId }: { target: "thread" | "reply
                 <h3 className="text-lg font-bold text-ink">Laporkan {target === "thread" ? "thread" : "balasan"} ini</h3>
                 <div className="mt-3 grid gap-2">
                   {REPORT_REASONS.map((r) => (
-                    <label key={r.k} className={`flex h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 text-sm ${reason === r.k ? "border-red-500 bg-red-500/10 text-ink" : "border-line text-ink"}`}>
+                    <label
+                      key={r.k}
+                      className={`flex h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 text-sm ${
+                        reason === r.k ? "border-red-500 bg-red-500/10 text-ink" : "border-line text-ink"
+                      }`}
+                    >
                       <input type="radio" name="reason" value={r.k} checked={reason === r.k} onChange={() => setReason(r.k)} />
                       {r.label}
                     </label>
@@ -179,7 +209,12 @@ export function ReportButton({ target, id, userId }: { target: "thread" | "reply
                   <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-xl border border-line font-semibold text-ink">
                     Batal
                   </button>
-                  <button type="button" disabled={!reason || state === "sending"} onClick={send} className="h-11 rounded-xl bg-red-500 font-semibold text-white disabled:opacity-40">
+                  <button
+                    type="button"
+                    disabled={!reason || state === "sending"}
+                    onClick={send}
+                    className="h-11 rounded-xl bg-red-500 font-semibold text-white disabled:opacity-40"
+                  >
                     {state === "sending" ? "Mengirim…" : "Kirim laporan"}
                   </button>
                 </div>
