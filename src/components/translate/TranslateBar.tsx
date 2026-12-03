@@ -74,9 +74,63 @@ function alignRuby(surface: string, readingKata?: string): RubyPart[] {
   return parts;
 }
 
-function useFurigana(text: string, enabled: boolean) {
+// Furigana instan dari kamus lokal (pencocokan kata terpanjang) — dipakai sambil menunggu kuromoji
+let readingMap: Map<string, string> | null = null;
+let maxWordLen = 1;
+function getReadingMap(): Map<string, string> {
+  if (readingMap) return readingMap;
+  readingMap = new Map();
+  for (const e of DICT) {
+    const w = e.word.split(/[,、/・\s]/)[0];
+    const r = e.reading.split(/[,、/・\s]/)[0];
+    if (!w || !r || ![...w].some(isKanji) || readingMap.has(w)) continue;
+    readingMap.set(w, r);
+    maxWordLen = Math.max(maxWordLen, w.length);
+  }
+  return readingMap;
+}
+
+function quickFurigana(text: string): RubyPart[] {
+  const map = getReadingMap();
+  const out: RubyPart[] = [];
+  let i = 0;
+  let plain = "";
+  while (i < text.length) {
+    let matched = false;
+    if (isKanji(text[i])) {
+      for (let len = Math.min(maxWordLen, text.length - i); len >= 1; len--) {
+        const w = text.slice(i, i + len);
+        const r = map.get(w);
+        if (r) {
+          if (plain) out.push({ text: plain });
+          plain = "";
+          out.push(...alignRuby(w, r));
+          i += len;
+          matched = true;
+          break;
+        }
+      }
+    }
+    if (!matched) {
+      plain += text[i];
+      i++;
+    }
+  }
+  if (plain) out.push({ text: plain });
+  return out;
+}
+
+// Mulai memuat kuromoji di latar belakang (saat browser sedang santai)
+function preloadTokenizer() {
+  if (typeof window === "undefined") return;
+  const start = () => loadTokenizer().catch(() => {});
+  const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
+  if (w.requestIdleCallback) w.requestIdleCallback(start, { timeout: 2500 });
+  else setTimeout(start, 1200);
+}
+
+function useFurigana(text: string, enabled: boolean): RubyPart[] | null {
   const [parts, setParts] = useState<RubyPart[] | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
   useEffect(() => {
     if (!enabled || !text || !hasJapanese(text)) {
@@ -84,20 +138,20 @@ function useFurigana(text: string, enabled: boolean) {
       return;
     }
     let alive = true;
-    setStatus((s) => (s === "ready" ? s : "loading"));
+    // 1) langsung tampilkan furigana dari kamus lokal
+    setParts(quickFurigana(text));
+    // 2) ganti dengan hasil kuromoji yang lebih lengkap begitu siap
     loadTokenizer()
       .then((tk) => {
-        if (!alive) return;
-        setParts(tk.tokenize(text).flatMap((t) => alignRuby(t.surface_form, t.reading)));
-        setStatus("ready");
+        if (alive) setParts(tk.tokenize(text).flatMap((t) => alignRuby(t.surface_form, t.reading)));
       })
-      .catch(() => alive && setStatus("error"));
+      .catch(() => {});
     return () => {
       alive = false;
     };
   }, [text, enabled]);
 
-  return { parts, status };
+  return parts;
 }
 
 function RubyText({ parts }: { parts: RubyPart[] }) {
@@ -245,7 +299,6 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   const [copied, setCopied] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
   const [composing, setComposing] = useState(false); // sedang mengetik dengan keyboard Jepang (IME)
-  const [showFuri, setShowFuri] = useState(true);
 
   const cache = useRef(new Map<string, string>());
   const abortRef = useRef<AbortController | null>(null);
@@ -309,7 +362,12 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   }, [text, from, to, composing]);
 
   const dict = useMemo(() => searchDict(text), [text]);
-  const furi = useFurigana(result, showFuri && to === "ja");
+  const furi = useFurigana(result, to === "ja");
+
+  // Siapkan pembaca furigana sejak halaman dibuka agar saat hasil muncul sudah siap
+  useEffect(() => {
+    preloadTokenizer();
+  }, []);
 
   const swap = () => {
     setFrom(to);
@@ -395,6 +453,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
+            onFocus={() => loadTokenizer().catch(() => {})}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={(e) => {
               setComposing(false);
@@ -443,27 +502,9 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
                   to === "ja" ? "font-jp text-lg leading-[2.4]" : "text-base"
                 }`}
               >
-                {showFuri && to === "ja" && furi.parts ? <RubyText parts={furi.parts} /> : result}
+                {to === "ja" && furi ? <RubyText parts={furi} /> : result}
               </p>
-              <div className="mt-2 flex flex-wrap items-center justify-end gap-2 text-sm">
-                {to === "ja" && (
-                  <>
-                    {showFuri && furi.status === "loading" && !furi.parts && (
-                      <span className="mr-auto text-xs text-ink-muted">memuat furigana…</span>
-                    )}
-                    {showFuri && furi.status === "error" && (
-                      <span className="mr-auto text-xs text-red-500">furigana gagal dimuat</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setShowFuri((v) => !v)}
-                      aria-pressed={showFuri}
-                      className={`rounded-lg border px-2.5 py-1 ${showFuri ? "border-brand-500 text-brand-600 dark:text-brand-300" : "border-line text-ink"}`}
-                    >
-                      <span lang="ja">ふりがな</span> {showFuri ? "ON" : "OFF"}
-                    </button>
-                  </>
-                )}
+              <div className="mt-2 flex justify-end gap-2 text-sm">
                 {canSpeak && (
                   <button type="button" onClick={() => speak(result, to)} className="rounded-lg border border-line px-2.5 py-1 text-ink hover:border-brand-500">
                     🔊 Dengar
