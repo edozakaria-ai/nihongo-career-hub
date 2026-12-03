@@ -5,6 +5,7 @@ import { ModuleGrid } from "@/components/home/ModuleGrid";
 import { ProgressOverview } from "@/components/home/ProgressOverview";
 import { DailyWord } from "@/components/home/DailyWord";
 import { LatestJobs } from "@/components/home/LatestJobs";
+import { CommunityHighlights } from "@/components/home/CommunityHighlights";
 import TranslateBar from "@/components/translate/TranslateBar";
 import { DEMO_PROGRESS, JOBS, VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
@@ -33,7 +34,11 @@ export default function HomePage() {
       <LevelPicker />
       <ModuleGrid progress={DEMO_PROGRESS} />
       <div className="container grid gap-8 py-10 lg:grid-cols-2 [&>*]:min-w-0">
-        <DailyWord word={dailyWord} />
+        {/* Kolom kiri: Kata Hari Ini + Topik Komunitas */}
+        <div className="flex flex-col gap-8">
+          <DailyWord word={dailyWord} />
+          <CommunityHighlights />
+        </div>
         <LatestJobs jobs={latestJobs} />
       </div>
     </>
