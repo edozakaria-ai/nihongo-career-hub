@@ -328,6 +328,96 @@ async function translate(text: string, from: Lang, to: Lang, signal: AbortSignal
   return results.join(to === "ja" ? "" : " ").trim();
 }
 
+/* ---------- Suara → Tulisan (Web Speech API bawaan browser) ---------- */
+type SRResult = { isFinal: boolean; 0: { transcript: string } };
+type SREvent = { resultIndex: number; results: ArrayLike<SRResult> };
+type SRInstance = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: SREvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type SRCtor = new () => SRInstance;
+
+const SPEECH_LANG: Record<Lang, string> = { id: "id-ID", ja: "ja-JP", en: "en-US" };
+
+function useSpeechInput(lang: Lang, onText: (t: string) => void) {
+  const [supported, setSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [micError, setMicError] = useState("");
+  const recRef = useRef<SRInstance | null>(null);
+  const baseRef = useRef("");
+  const onTextRef = useRef(onText);
+  onTextRef.current = onText;
+
+  useEffect(() => {
+    const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
+    setSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
+    return () => recRef.current?.abort();
+  }, []);
+
+  const stop = () => recRef.current?.stop();
+
+  const start = (currentText: string) => {
+    const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    recRef.current?.abort();
+
+    const rec = new Ctor();
+    rec.lang = SPEECH_LANG[lang];
+    rec.continuous = true;
+    rec.interimResults = true; // tulisan muncul sambil berbicara
+
+    const sep = lang === "ja" ? "" : " ";
+    baseRef.current = currentText.trim() ? currentText.trim() + sep : "";
+    let finalText = "";
+
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finalText += r[0].transcript + sep;
+        else interim += r[0].transcript;
+      }
+      onTextRef.current((baseRef.current + finalText + interim).slice(0, MAX_CHARS));
+    };
+    rec.onerror = (e) => {
+      const msg: Record<string, string> = {
+        "not-allowed": "Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser (ikon 🔒 di address bar).",
+        "service-not-allowed": "Izin mikrofon ditolak oleh browser.",
+        "no-speech": "Tidak ada suara terdeteksi. Coba bicara lebih dekat ke mikrofon.",
+        "audio-capture": "Mikrofon tidak ditemukan.",
+        network: "Pengenalan suara butuh koneksi internet.",
+      };
+      if (e.error !== "aborted") setMicError(msg[e.error] ?? "Pengenalan suara gagal. Coba lagi.");
+    };
+    rec.onend = () => setListening(false);
+
+    recRef.current = rec;
+    setMicError("");
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  };
+
+  // Hentikan rekaman jika bahasa asal diganti
+  useEffect(() => {
+    recRef.current?.abort();
+    setListening(false);
+  }, [lang]);
+
+  return { supported, listening, micError, start, stop };
+}
+
 /* ---------- Komponen ---------- */
 export default function TranslateBar({ compact = false }: { compact?: boolean }) {
   const [from, setFrom] = useState<Lang>("id");
@@ -344,6 +434,8 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window), []);
+
+  const mic = useSpeechInput(from, setText);
 
   // Otomatis ganti arah jika pengguna mengetik huruf Jepang
   useEffect(() => {
@@ -500,17 +592,53 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
               setText((e.target as HTMLTextAreaElement).value.slice(0, MAX_CHARS));
             }}
             rows={compact ? 3 : 5}
-            placeholder={from === "ja" ? "日本語を入力… (contoh: 確認してください)" : "Ketik kata atau kalimat… (contoh: tolong cek mesin ini)"}
-            className="w-full resize-none rounded-xl border border-line bg-surface-muted p-3 pb-8 text-base text-ink outline-none focus:border-brand-500"
+            placeholder={
+              mic.listening
+                ? "🎙️ Silakan bicara…"
+                : from === "ja"
+                ? "日本語を入力… (contoh: 確認してください)"
+                : "Ketik atau tekan 🎤 lalu bicara… (contoh: tolong cek mesin ini)"
+            }
+            className={`w-full resize-none rounded-xl border bg-surface-muted p-3 pb-10 text-base text-ink outline-none focus:border-brand-500 ${
+              mic.listening ? "border-red-500 ring-2 ring-red-500/30" : "border-line"
+            }`}
           />
-          <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-xs text-ink-muted">
-            <span>
-              {text.length}/{MAX_CHARS}
+          <div className="absolute bottom-2 left-2 right-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
+            <span className="flex items-center gap-2">
+              {mic.supported && (
+                <button
+                  type="button"
+                  onClick={() => (mic.listening ? mic.stop() : mic.start(text))}
+                  aria-label={mic.listening ? "Berhenti merekam" : "Bicara untuk mengetik"}
+                  aria-pressed={mic.listening}
+                  title={mic.listening ? "Berhenti" : `Bicara (${LANG_LABEL[from]})`}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-full transition ${
+                    mic.listening ? "bg-red-500 text-white" : "bg-surface text-ink hover:bg-brand-500 hover:text-white"
+                  }`}
+                >
+                  {mic.listening && <span className="absolute inset-0 animate-ping rounded-full bg-red-500/50" />}
+                  <svg viewBox="0 0 24 24" className="relative h-4 w-4" fill="currentColor" aria-hidden="true">
+                    {mic.listening ? (
+                      <rect x="7" y="7" width="10" height="10" rx="2" />
+                    ) : (
+                      <path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2z" />
+                    )}
+                  </svg>
+                </button>
+              )}
+              {mic.listening ? (
+                <span className="font-semibold text-red-500">Mendengarkan ({LANG_LABEL[from]})…</span>
+              ) : (
+                <span>
+                  {text.length}/{MAX_CHARS}
+                </span>
+              )}
             </span>
             {text && (
               <button
                 type="button"
                 onClick={() => {
+                  mic.stop();
                   setText("");
                   setResult("");
                   setError("");
@@ -561,6 +689,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
         </div>
       </div>
 
+      {mic.micError && <p className="mt-2 text-sm text-red-500">{mic.micError}</p>}
       <p className="mt-2 text-xs text-ink-muted">Terjemahan mesin — bisa kurang tepat untuk dokumen resmi.</p>
 
       {/* Hasil kamus */}
