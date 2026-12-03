@@ -6,7 +6,7 @@ import { VOCABULARY } from "@/data";
 import { KOSAKATA_INDUSTRI } from "@/data/kerja/kosakata-industri";
 
 /**
- * TranslateBar — cari kosakata (kamus lokal) + terjemah OTOMATIS saat mengetik.
+ * TranslateBar (dengan furigana otomatis) — cari kosakata (kamus lokal) + terjemah OTOMATIS saat mengetik.
  * - Kamus: data VOCABULARY + Kosakata Industri (langsung, tanpa internet tambahan).
  * - Terjemah: MyMemory API, dijalankan otomatis ±0,7 detik setelah berhenti mengetik.
  *   Hasil disimpan (cache) agar teks yang sama tidak diterjemahkan ulang → hemat kuota.
@@ -16,6 +16,106 @@ type Lang = "id" | "ja" | "en";
 const LANG_LABEL: Record<Lang, string> = { id: "Indonesia", ja: "Jepang", en: "Inggris" };
 const MAX_CHARS = 500;
 const DEBOUNCE_MS = 700; // jeda setelah berhenti mengetik sebelum menerjemahkan
+
+/* ---------- Furigana otomatis (kuromoji dari CDN, tanpa instal paket) ---------- */
+const KUROMOJI_JS = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
+const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
+
+type KToken = { surface_form: string; reading?: string };
+type Tokenizer = { tokenize: (t: string) => KToken[] };
+type RubyPart = { text: string; rt?: string };
+
+let tokenizerPromise: Promise<Tokenizer> | null = null;
+
+function loadTokenizer(): Promise<Tokenizer> {
+  if (tokenizerPromise) return tokenizerPromise;
+  tokenizerPromise = new Promise<Tokenizer>((resolve, reject) => {
+    const w = window as unknown as { kuromoji?: { builder: (o: { dicPath: string }) => { build: (cb: (err: unknown, t: Tokenizer) => void) => void } } };
+    const build = () => {
+      if (!w.kuromoji) return reject(new Error("kuromoji tidak tersedia"));
+      w.kuromoji.builder({ dicPath: KUROMOJI_DICT }).build((err, t) => (err ? reject(err) : resolve(t)));
+    };
+    if (w.kuromoji) return build();
+    const sc = document.createElement("script");
+    sc.src = KUROMOJI_JS;
+    sc.async = true;
+    sc.onload = build;
+    sc.onerror = () => reject(new Error("Gagal memuat kuromoji"));
+    document.head.appendChild(sc);
+  }).catch((e) => {
+    tokenizerPromise = null; // izinkan coba lagi nanti
+    throw e;
+  });
+  return tokenizerPromise;
+}
+
+const isKanji = (c: string) => /[\u3400-\u9fff\u3005]/.test(c);
+const toHira = (s: string) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+// Pisahkan okurigana: 食べる + たべる → [食|た] + べる
+function alignRuby(surface: string, readingKata?: string): RubyPart[] {
+  if (!readingKata || readingKata === "*" || ![...surface].some(isKanji)) return [{ text: surface }];
+  const r = toHira(readingKata);
+  const sf = toHira(surface);
+  let a = 0;
+  while (a < surface.length && a < r.length && !isKanji(surface[a]) && sf[a] === r[a]) a++;
+  let b = 0;
+  while (
+    b < surface.length - a &&
+    b < r.length - a &&
+    !isKanji(surface[surface.length - 1 - b]) &&
+    sf[surface.length - 1 - b] === r[r.length - 1 - b]
+  )
+    b++;
+  const parts: RubyPart[] = [];
+  if (a) parts.push({ text: surface.slice(0, a) });
+  parts.push({ text: surface.slice(a, surface.length - b), rt: r.slice(a, r.length - b) });
+  if (b) parts.push({ text: surface.slice(surface.length - b) });
+  return parts;
+}
+
+function useFurigana(text: string, enabled: boolean) {
+  const [parts, setParts] = useState<RubyPart[] | null>(null);
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+
+  useEffect(() => {
+    if (!enabled || !text || !hasJapanese(text)) {
+      setParts(null);
+      return;
+    }
+    let alive = true;
+    setStatus((s) => (s === "ready" ? s : "loading"));
+    loadTokenizer()
+      .then((tk) => {
+        if (!alive) return;
+        setParts(tk.tokenize(text).flatMap((t) => alignRuby(t.surface_form, t.reading)));
+        setStatus("ready");
+      })
+      .catch(() => alive && setStatus("error"));
+    return () => {
+      alive = false;
+    };
+  }, [text, enabled]);
+
+  return { parts, status };
+}
+
+function RubyText({ parts }: { parts: RubyPart[] }) {
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.rt ? (
+          <ruby key={i}>
+            {p.text}
+            <rt className="text-[0.55em] font-normal text-ink-muted">{p.rt}</rt>
+          </ruby>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 /* ---------- Kamus lokal ---------- */
 type Entry = { word: string; reading: string; meaning: string; en: string; level: string; source: string };
@@ -145,6 +245,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   const [copied, setCopied] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
   const [composing, setComposing] = useState(false); // sedang mengetik dengan keyboard Jepang (IME)
+  const [showFuri, setShowFuri] = useState(true);
 
   const cache = useRef(new Map<string, string>());
   const abortRef = useRef<AbortController | null>(null);
@@ -208,6 +309,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
   }, [text, from, to, composing]);
 
   const dict = useMemo(() => searchDict(text), [text]);
+  const furi = useFurigana(result, showFuri && to === "ja");
 
   const swap = () => {
     setFrom(to);
@@ -338,12 +440,30 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
               <p
                 lang={to}
                 className={`flex-1 whitespace-pre-wrap text-ink transition-opacity ${loading ? "opacity-50" : ""} ${
-                  to === "ja" ? "font-jp text-lg" : "text-base"
+                  to === "ja" ? "font-jp text-lg leading-[2.4]" : "text-base"
                 }`}
               >
-                {result}
+                {showFuri && to === "ja" && furi.parts ? <RubyText parts={furi.parts} /> : result}
               </p>
-              <div className="mt-2 flex justify-end gap-2 text-sm">
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-2 text-sm">
+                {to === "ja" && (
+                  <>
+                    {showFuri && furi.status === "loading" && !furi.parts && (
+                      <span className="mr-auto text-xs text-ink-muted">memuat furigana…</span>
+                    )}
+                    {showFuri && furi.status === "error" && (
+                      <span className="mr-auto text-xs text-red-500">furigana gagal dimuat</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowFuri((v) => !v)}
+                      aria-pressed={showFuri}
+                      className={`rounded-lg border px-2.5 py-1 ${showFuri ? "border-brand-500 text-brand-600 dark:text-brand-300" : "border-line text-ink"}`}
+                    >
+                      <span lang="ja">ふりがな</span> {showFuri ? "ON" : "OFF"}
+                    </button>
+                  </>
+                )}
                 {canSpeak && (
                   <button type="button" onClick={() => speak(result, to)} className="rounded-lg border border-line px-2.5 py-1 text-ink hover:border-brand-500">
                     🔊 Dengar
