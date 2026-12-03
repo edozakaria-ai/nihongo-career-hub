@@ -370,7 +370,7 @@ export function Header() {
         <div className="container flex h-8 items-center justify-between text-xs">
           <p>🎯 Belajar 20 menit sehari sudah cukup untuk progres yang konsisten.</p>
           <nav aria-label="Tautan akun" className="flex items-center gap-4">
-            <Link href="/career" className="hover:underline focus-visible:underline focus-visible:outline-none">Untuk Perusahaan</Link>
+            <Link href="/career/perusahaan" className="hover:underline focus-visible:underline focus-visible:outline-none">Untuk Perusahaan</Link>
             <Link href="/akun" className="hover:underline focus-visible:underline focus-visible:outline-none">Akun Saya</Link>
           </nav>
         </div>
