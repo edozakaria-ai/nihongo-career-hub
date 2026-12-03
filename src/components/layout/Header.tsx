@@ -13,7 +13,7 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-type MenuItem = { href: string; label: string; jp: string; desc: string; color: string };
+type MenuItem = { href: string; label: string; jp: string; desc: string; color: string; children?: MenuItem[] };
 
 // ===== Menu "Pelajaran" =====
 const LESSONS: MenuItem[] = [
@@ -34,7 +34,21 @@ const PRACTICE: MenuItem[] = [
   { href: "/hafalan", label: "Hafalan", jp: "復", desc: "Flashcard pintar harian", color: "bg-indigo-500" },
 ];
 
-const GROUPED_HREFS = [...LESSONS, ...PRACTICE].map((i) => i.href);
+// ===== Menu "Other" (About Us punya sub-menu) =====
+const ABOUT: MenuItem[] = [
+  { href: "/tentang", label: "Perkenalan", jp: "紹", desc: "Tentang Nihongo Career Hub", color: "bg-brand-500" },
+  { href: "/ketentuan", label: "Ketentuan Penggunaan", jp: "規", desc: "Aturan memakai layanan", color: "bg-slate-500" },
+  { href: "/privasi", label: "Kebijakan Privasi", jp: "秘", desc: "Cara kami menjaga data", color: "bg-teal-500" },
+];
+
+const OTHER: MenuItem[] = [
+  { href: "/komunitas", label: "Komunitas", jp: "仲", desc: "Belajar bareng & berbagi info", color: "bg-pink-500" },
+  { href: "/saran", label: "Saran & Laporan Bug", jp: "声", desc: "Kirim masukan atau laporkan error", color: "bg-amber-500" },
+  { href: "/tentang", label: "About Us", jp: "私", desc: "Perkenalan, ketentuan, privasi", color: "bg-cyan-500", children: ABOUT },
+];
+
+const flatHrefs = (items: MenuItem[]): string[] => items.flatMap((i) => (i.children ? flatHrefs(i.children) : [i.href]));
+const GROUPED_HREFS = [...flatHrefs(LESSONS), ...flatHrefs(PRACTICE), ...flatHrefs(OTHER)];
 const isGrouped = (href: string) => GROUPED_HREFS.includes(href);
 
 /* ---------- PWA: daftarkan service worker + tombol "Pasang Aplikasi" ---------- */
@@ -107,12 +121,84 @@ function InstallButton({ className }: { className?: string }) {
   );
 }
 
+/* ---------- Isi baris menu (ikon + judul + keterangan) ---------- */
+const rowClass =
+  "flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+
+function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string; chevron?: boolean }) {
+  const on = item.children ? flatHrefs(item.children).some((h) => isActive(pathname, h)) : isActive(pathname, item.href);
+  return (
+    <>
+      <span lang="ja" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-jp text-lg font-bold text-white", item.color)}>
+        {item.jp}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cn("block text-sm font-semibold", on ? "text-brand-600 dark:text-brand-300" : "text-ink")}>{item.label}</span>
+        <span className="block text-xs text-ink-muted">{item.desc}</span>
+      </span>
+      {chevron && (
+        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-ink-muted" fill="currentColor" aria-hidden="true">
+          <path d="M12.7 5.3a1 1 0 010 1.4L9.4 10l3.3 3.3a1 1 0 11-1.4 1.4l-4-4a1 1 0 010-1.4l4-4a1 1 0 011.4 0z" />
+        </svg>
+      )}
+    </>
+  );
+}
+
+/** Baris dengan sub-menu: sub-menu muncul di sebelah KIRI saat kursor diarahkan (atau diklik) */
+function SubMenu({ item, pathname }: { item: MenuItem; pathname: string }) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => {
+        if (timer.current) clearTimeout(timer.current);
+        setOpen(true);
+      }}
+      onMouseLeave={() => {
+        timer.current = setTimeout(() => setOpen(false), 150);
+      }}
+    >
+      <button type="button" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={cn(rowClass, open && "bg-surface-muted")}>
+        <MenuRow item={item} pathname={pathname} chevron />
+      </button>
+      {open && item.children && (
+        <div className="absolute right-full top-0 z-50 pr-2">
+          <div className="animate-fade-in w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
+            {item.children.map((c) => (
+              <Link
+                key={c.href}
+                href={c.href}
+                aria-current={isActive(pathname, c.href) ? "page" : undefined}
+                className={cn(rowClass, isActive(pathname, c.href) && "bg-surface-muted")}
+              >
+                <MenuRow item={c} pathname={pathname} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Menu dropdown (desktop): muncul saat kursor diarahkan, atau saat diklik */
-function NavDropdown({ label, items, pathname }: { label: string; items: MenuItem[]; pathname: string }) {
+function NavDropdown({
+  label,
+  items,
+  pathname,
+  align = "left",
+}: {
+  label: string;
+  items: MenuItem[];
+  pathname: string;
+  align?: "left" | "right";
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const active = items.some((i) => isActive(pathname, i.href));
+  const active = flatHrefs(items).some((h) => isActive(pathname, h));
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -159,30 +245,22 @@ function NavDropdown({ label, items, pathname }: { label: string; items: MenuIte
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 pt-2">
+        <div className={cn("absolute top-full z-50 pt-2", align === "right" ? "right-0" : "left-0")}>
           <div className="animate-fade-in w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
-            {items.map((l) => {
-              const on = isActive(pathname, l.href);
-              return (
+            {items.map((l) =>
+              l.children ? (
+                <SubMenu key={`${l.label}-sub`} item={l} pathname={pathname} />
+              ) : (
                 <Link
                   key={l.href}
                   href={l.href}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-                    on && "bg-surface-muted",
-                  )}
+                  aria-current={isActive(pathname, l.href) ? "page" : undefined}
+                  className={cn(rowClass, isActive(pathname, l.href) && "bg-surface-muted")}
                 >
-                  <span lang="ja" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-jp text-lg font-bold text-white", l.color)}>
-                    {l.jp}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={cn("block text-sm font-semibold", on ? "text-brand-600 dark:text-brand-300" : "text-ink")}>{l.label}</span>
-                    <span className="block text-xs text-ink-muted">{l.desc}</span>
-                  </span>
+                  <MenuRow item={l} pathname={pathname} />
                 </Link>
-              );
-            })}
+              ),
+            )}
           </div>
         </div>
       )}
@@ -190,8 +268,9 @@ function NavDropdown({ label, items, pathname }: { label: string; items: MenuIte
   );
 }
 
-/** Grup menu untuk HP (di dalam menu ☰) */
-function MobileGroup({ title, items, pathname }: { title: string; items: MenuItem[]; pathname: string }) {
+/* ---------- Menu HP (di dalam ☰) ---------- */
+function MobileList({ title, items, pathname }: { title: string; items: MenuItem[]; pathname: string }) {
+  if (!items.length) return null;
   return (
     <div className="mb-3">
       <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{title}</p>
@@ -211,13 +290,26 @@ function MobileGroup({ title, items, pathname }: { title: string; items: MenuIte
                 <span lang="ja" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md font-jp text-sm text-white", l.color)}>
                   {l.jp}
                 </span>
-                {l.label}
+                <span className="min-w-0 truncate">{l.label}</span>
               </Link>
             </li>
           );
         })}
       </ul>
     </div>
+  );
+}
+
+function MobileGroup({ title, items, pathname }: { title: string; items: MenuItem[]; pathname: string }) {
+  return (
+    <>
+      <MobileList title={title} items={items.filter((i) => !i.children)} pathname={pathname} />
+      {items
+        .filter((i) => i.children)
+        .map((n) => (
+          <MobileList key={n.label} title={`${title} · ${n.label}`} items={n.children ?? []} pathname={pathname} />
+        ))}
+    </>
   );
 }
 
@@ -300,6 +392,10 @@ export function Header() {
             })}
             {lessonIndex === -1 && lessonDropdown}
             {practiceIndex === -1 && practiceDropdown}
+            {/* "Other" selalu paling kanan; panelnya terbuka ke kiri agar tidak keluar layar */}
+            <li key="other">
+              <NavDropdown label="Other" items={OTHER} pathname={pathname} align="right" />
+            </li>
           </ul>
         </nav>
 
@@ -325,12 +421,13 @@ export function Header() {
       </div>
 
       {open && (
-        <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in border-t border-line bg-surface lg:hidden">
+        <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-surface lg:hidden">
           <div className="container py-3">
             <InstallButton className="mb-3 w-full justify-center py-2.5 md:hidden" />
 
             <MobileGroup title="Pelajaran" items={LESSONS} pathname={pathname} />
             <MobileGroup title="Latihan" items={PRACTICE} pathname={pathname} />
+            <MobileGroup title="Other" items={OTHER} pathname={pathname} />
 
             {/* Menu lainnya */}
             <ul className="grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
