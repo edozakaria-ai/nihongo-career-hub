@@ -39,6 +39,7 @@ export function AuthButtons() {
   }
 
   const name = (user.user_metadata?.display_name as string | undefined) || user.email?.split("@")[0] || "?";
+  const item = "flex h-10 items-center rounded-xl px-3 text-sm text-ink hover:bg-surface-muted";
 
   return (
     <div ref={ref} className="relative">
@@ -58,10 +59,13 @@ export function AuthButtons() {
             <p className="truncate text-sm font-bold text-ink">{name}</p>
             <p className="truncate text-xs text-ink-muted">{user.email}</p>
           </div>
-          <Link href="/akun" onClick={() => setOpen(false)} className="mt-1 flex h-10 items-center rounded-xl px-3 text-sm text-ink hover:bg-surface-muted">
+          <Link href="/akun" onClick={() => setOpen(false)} className={`mt-1 ${item}`}>
             👤 Akun saya
           </Link>
-          <Link href="/hafalan" onClick={() => setOpen(false)} className="flex h-10 items-center rounded-xl px-3 text-sm text-ink hover:bg-surface-muted">
+          <Link href="/pro" onClick={() => setOpen(false)} className={item}>
+            <span className="text-amber-500">★</span>&nbsp;Pro
+          </Link>
+          <Link href="/hafalan" onClick={() => setOpen(false)} className={item}>
             📚 Hafalan
           </Link>
           <button

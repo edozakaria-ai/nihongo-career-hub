@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { getSupabase, authErrorId } from "@/lib/supabase/client";
 import { useUser } from "@/components/auth/useUser";
 import { Alert, inputClass, labelClass } from "@/components/auth/AuthCard";
+import { daysLeft, fmtDate } from "@/lib/pro";
 
 type Profile = {
   username: string | null;
@@ -103,6 +104,9 @@ export default function AkunPage() {
 
   const name = form.display_name || user.email?.split("@")[0] || "?";
   const joined = profile ? new Date(profile.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const staff = profile?.role === "admin" || profile?.role === "moderator";
+  const proActive = !!profile && (staff || (profile.is_pro && (!profile.pro_until || new Date(profile.pro_until).getTime() > Date.now())));
+  const left = daysLeft(profile?.pro_until);
 
   return (
     <main className="container max-w-2xl py-6 sm:py-10">
@@ -118,8 +122,8 @@ export default function AkunPage() {
             {profile?.jlpt_level && (
               <span className={`rounded-md px-2 py-0.5 text-xs font-bold text-white ${LEVEL_COLOR[profile.jlpt_level] ?? "bg-gray-500"}`}>{profile.jlpt_level}</span>
             )}
-            <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${profile?.is_pro ? "bg-amber-400 text-black" : "bg-surface-muted text-ink-muted"}`}>
-              {profile?.is_pro ? "★ PRO" : "Gratis"}
+            <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${proActive ? "bg-amber-400 text-black" : "bg-surface-muted text-ink-muted"}`}>
+              {proActive ? "★ PRO" : "Gratis"}
             </span>
             {profile && profile.role !== "member" && (
               <span className="rounded-md bg-indigo-500 px-2 py-0.5 text-xs font-bold capitalize text-white">{profile.role}</span>
@@ -128,6 +132,40 @@ export default function AkunPage() {
         </div>
       </section>
       {joined && <p className="mt-2 text-xs text-ink-muted">Bergabung sejak {joined}</p>}
+
+      {/* Kartu Pro */}
+      {profile && (
+        <section className={`mt-4 rounded-2xl border p-4 sm:p-5 ${proActive ? "border-amber-400/60 bg-amber-400/10" : "border-line bg-surface"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink-muted">Langganan</p>
+              {proActive ? (
+                <>
+                  <p className="text-lg font-extrabold text-ink">★ Pro aktif</p>
+                  <p className="text-sm text-ink-muted">
+                    {staff ? "Akses admin (tanpa batas)" : profile.pro_until ? `Berlaku sampai ${fmtDate(profile.pro_until)} (${left} hari lagi)` : "Tanpa batas waktu"}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-lg font-extrabold text-ink">Akun Gratis</p>
+                  <p className="text-sm text-ink-muted">Punya kode Pro? Masukkan di halaman Pro.</p>
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/pro" className="flex h-10 items-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white hover:bg-brand-600">
+                {proActive ? "Detail Pro" : "Lihat Pro / pakai kode"}
+              </Link>
+              {staff && (
+                <Link href="/admin/pro" className="flex h-10 items-center rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:border-brand-500">
+                  Kelola Pro
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Form profil */}
       <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
