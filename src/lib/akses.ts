@@ -5,7 +5,15 @@ import { MAIN_NAV } from "@/lib/constants";
  * Halaman di daftar PRO_AREAS dikunci: pengunjung Gratis / belum masuk diarahkan ke halaman info Pro.
  */
 
-// Alamat halaman Latihan JLPT diambil otomatis dari menu utama (sama seperti di Header)
+// ===== Alamat Simulasi Test =====
+export const JLPT_HOME_HREF = "/simulasi/jlpt";
+export const MINI_TEST_HREF = "/simulasi/jlpt/mini";
+export const REAL_TEST_HREF = "/simulasi/jlpt/real";
+
+/** true = Mini Test hanya untuk yang sudah masuk (akun gratis cukup). false = terbuka untuk semua pengunjung */
+export const MINI_TEST_REQUIRES_LOGIN = true;
+
+// Alamat halaman "Latihan JLPT" LAMA (diambil otomatis dari menu utama) — tetap dikunci sebagai area Pro
 const OLD_JLPT = MAIN_NAV.find((i) => /latihan|jlpt/i.test(i.label));
 export const JLPT_HREF = OLD_JLPT && OLD_JLPT.href.length > 1 ? OLD_JLPT.href : "/latihan";
 
@@ -14,13 +22,16 @@ export const FREE_CARDS_PER_LEVEL = 10;
 
 export type ProArea = { href: string; key: string; feature: string; description: string };
 
+const REAL_TEST_INFO = {
+  key: "real-test",
+  feature: "JLPT Real Test",
+  description: "Simulasi ujian lengkap: timer, tanpa pembahasan sampai selesai, skor per bagian, dan riwayat hasil.",
+};
+
 export const PRO_AREAS: ProArea[] = [
-  {
-    href: JLPT_HREF,
-    key: "real-test",
-    feature: "JLPT Real Test",
-    description: "Simulasi soal JLPT N5–N2 untuk mengukur kemampuan Anda.",
-  },
+  { href: REAL_TEST_HREF, ...REAL_TEST_INFO },
+  // halaman Latihan JLPT lama ikut dikunci (kecuali alamatnya sudah di dalam /simulasi)
+  ...(JLPT_HREF.startsWith("/simulasi") ? [] : [{ href: JLPT_HREF, ...REAL_TEST_INFO }]),
   {
     href: "/kotoba/kerja",
     key: "industri",
