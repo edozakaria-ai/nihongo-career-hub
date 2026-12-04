@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/home/Hero";
-import { LevelPicker } from "@/components/home/LevelPicker";
-import { ModuleGrid } from "@/components/home/ModuleGrid";
-import { ProgressOverview } from "@/components/home/ProgressOverview";
-import { DailyWord } from "@/components/home/DailyWord";
+import { StartLearning } from "@/components/home/StartLearning";
 import { LatestJobsLive } from "@/components/home/LatestJobsLive";
 import { CommunityHighlights } from "@/components/home/CommunityHighlights";
 import TranslateBar from "@/components/translate/TranslateBar";
-import { DEMO_PROGRESS, VOCABULARY } from "@/data";
 import { pageMetadata } from "@/lib/seo";
-import { pickDaily } from "@/lib/utils";
 
 export const metadata: Metadata = pageMetadata({
   title: "Beranda",
@@ -17,28 +12,26 @@ export const metadata: Metadata = pageMetadata({
   path: "/",
 });
 
-// Regenerasi tiap jam agar "kosakata harian" tetap segar
-export const revalidate = 3600;
-
+/**
+ * Beranda dibuat ringkas: Hero → Kamus & Terjemah → Mulai belajar → Komunitas + Lowongan.
+ * "Progres belajar" dan "Kosakata harian" dipindah ke /dashboard (fitur Pro).
+ */
 export default function HomePage() {
-  const dailyWord = pickDaily(VOCABULARY);
-
   return (
     <>
       <Hero />
-      <section className="container pt-8">
+
+      <section className="container py-8 sm:py-10">
         <TranslateBar compact />
       </section>
-      <ProgressOverview progress={DEMO_PROGRESS} />
-      <LevelPicker />
-      <ModuleGrid progress={DEMO_PROGRESS} />
-      <div className="container grid gap-8 py-10 lg:grid-cols-2 [&>*]:min-w-0">
-        {/* Kolom kiri: Kata Hari Ini + Topik Komunitas */}
-        <div className="flex flex-col gap-8">
-          <DailyWord word={dailyWord} />
+
+      <StartLearning />
+
+      <div className="border-t border-line bg-surface-muted/40">
+        <div className="container grid gap-8 py-10 sm:py-14 lg:grid-cols-2 [&>*]:min-w-0">
           <CommunityHighlights />
+          <LatestJobsLive />
         </div>
-        <LatestJobsLive />
       </div>
     </>
   );
