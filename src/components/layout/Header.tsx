@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ACCOUNT_NAV, MAIN_NAV } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { JLPT_HREF } from "@/lib/akses";
 import { AuthButtons } from "@/components/auth/AuthButtons";
+import { usePro } from "@/components/pro/usePro";
+import { RouteLock } from "@/components/pro/RouteLock";
+import { LockIcon } from "@/components/pro/LockIcon";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -13,7 +17,10 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-type MenuItem = { href: string; label: string; jp: string; desc: string; color: string; children?: MenuItem[] };
+type MenuItem = { href: string; label: string; jp: string; desc: string; color: string; pro?: boolean; children?: MenuItem[] };
+
+// true = pengunjung belum punya akses Pro → tampilkan gambar kunci pada menu bertanda pro
+const LockCtx = createContext(false);
 
 // ===== Menu "Pelajaran" =====
 const LESSONS: MenuItem[] = [
@@ -26,11 +33,10 @@ const LESSONS: MenuItem[] = [
 
 // ===== Menu "Latihan" =====
 const OLD_JLPT = MAIN_NAV.find((i) => /latihan|jlpt/i.test(i.label));
-const JLPT_HREF = OLD_JLPT?.href ?? "/latihan";
 
 const PRACTICE: MenuItem[] = [
-  { href: JLPT_HREF, label: "JLPT Test", jp: "試", desc: "Simulasi soal JLPT N5–N2", color: "bg-brand-500" },
-  { href: "/hafalan", label: "Hafalan", jp: "復", desc: "Flashcard pintar harian", color: "bg-indigo-500" },
+  { href: JLPT_HREF, label: "JLPT Real Test", jp: "試", desc: "Simulasi soal JLPT N5–N2", color: "bg-brand-500", pro: true },
+  { href: "/flashcard", label: "Flashcard", jp: "復", desc: "Hafalan kartu pintar harian", color: "bg-indigo-500" },
 ];
 
 // ===== Menu "Other" =====
@@ -125,6 +131,7 @@ const rowClass =
   "flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
 
 function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string; chevron?: boolean }) {
+  const noPro = useContext(LockCtx);
   const on = item.children ? flatHrefs(item.children).some((h) => isActive(pathname, h)) : isActive(pathname, item.href);
   return (
     <>
@@ -132,7 +139,10 @@ function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string
         {item.jp}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn("block text-sm font-semibold", on ? "text-brand-600 dark:text-brand-300" : "text-ink")}>{item.label}</span>
+        <span className={cn("flex items-center gap-1.5 text-sm font-semibold", on ? "text-brand-600 dark:text-brand-300" : "text-ink")}>
+          {item.label}
+          {item.pro && noPro && <LockIcon />}
+        </span>
         <span className="block text-xs text-ink-muted">{item.desc}</span>
       </span>
       {chevron && (
@@ -267,6 +277,7 @@ function NavDropdown({
 
 /* ---------- Menu HP ---------- */
 function MobileList({ title, items, pathname }: { title: string; items: MenuItem[]; pathname: string }) {
+  const noPro = useContext(LockCtx);
   if (!items.length) return null;
   return (
     <div className="mb-3">
@@ -288,6 +299,7 @@ function MobileList({ title, items, pathname }: { title: string; items: MenuItem
                   {l.jp}
                 </span>
                 <span className="min-w-0 truncate">{l.label}</span>
+                {l.pro && noPro && <LockIcon />}
               </Link>
             </li>
           );
@@ -316,6 +328,7 @@ export function Header() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const { isPro, loading: proLoading } = usePro();
 
   const lessonIndex = MAIN_NAV.findIndex((item) => LESSONS.some((l) => l.href === item.href));
   const practiceIndex = OLD_JLPT ? MAIN_NAV.indexOf(OLD_JLPT) : -1;
@@ -365,94 +378,99 @@ export function Header() {
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
-      <div className="hidden bg-brand-500 text-white sm:block">
-        <div className="container flex h-8 items-center justify-between text-xs">
-          <p>🎯 Belajar 20 menit sehari sudah cukup untuk progres yang konsisten.</p>
-          <nav aria-label="Tautan akun" className="flex items-center gap-4">
-            <Link href="/career/perusahaan" className="hover:underline focus-visible:underline focus-visible:outline-none">Untuk Perusahaan</Link>
-            <Link href="/akun" className="hover:underline focus-visible:underline focus-visible:outline-none">Akun Saya</Link>
-          </nav>
-        </div>
-      </div>
+    <LockCtx.Provider value={!proLoading && !isPro}>
+      {/* Penjaga halaman Pro (menutup isi halaman Pro sampai akses dipastikan) */}
+      <RouteLock isPro={isPro} loading={proLoading} />
 
-      <div className="container flex h-16 items-center gap-4">
-        <Logo />
-
-        <nav aria-label="Navigasi utama" className="ml-4 hidden flex-1 lg:block">
-          <ul className="flex items-center gap-1">
-            {MAIN_NAV.map((item, i) => {
-              if (i === lessonIndex) return lessonDropdown;
-              if (i === practiceIndex) return practiceDropdown;
-              if (isGrouped(item.href) || item === OLD_JLPT) return null;
-              return navLink(item);
-            })}
-            {lessonIndex === -1 && lessonDropdown}
-            {practiceIndex === -1 && practiceDropdown}
-            <li key="other">
-              <NavDropdown label="Other" items={OTHER} pathname={pathname} align="right" />
-            </li>
-          </ul>
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          <InstallButton className="hidden md:inline-flex" />
-          <ThemeToggle />
-          <AuthButtons />
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
-            aria-expanded={open}
-            aria-controls="mobile-nav"
-            aria-label={open ? "Tutup menu" : "Buka menu"}
-            onClick={() => setOpen((v) => !v)}
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {open && (
-        <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-surface lg:hidden">
-          <div className="container py-3">
-            <InstallButton className="mb-3 w-full justify-center py-2.5 md:hidden" />
-
-            <MobileGroup title="Pelajaran" items={LESSONS} pathname={pathname} />
-            <MobileGroup title="Latihan" items={PRACTICE} pathname={pathname} />
-            <MobileGroup title="Other" items={OTHER} pathname={pathname} />
-
-            <ul className="grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
-              {[...otherNav, ...ACCOUNT_NAV.filter((i) => !AUTH_HREFS.includes(i.href)), { href: "/akun", label: "Akun Saya", jp: "" }]
-                .filter((item, idx, arr) => arr.findIndex((x) => x.href === item.href) === idx)
-                .map((item) => {
-                  const active = isActive(pathname, item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-                          active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
-                        )}
-                      >
-                        {item.label}
-                        {"jp" in item && item.jp && <span lang="ja" className="font-jp text-xs text-ink-muted">{item.jp}</span>}
-                      </Link>
-                    </li>
-                  );
-                })}
-            </ul>
-            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:hidden">
-              <Link href="/login" className="flex h-11 items-center justify-center rounded-xl border border-line text-sm font-semibold text-ink">Masuk</Link>
-              <Link href="/register" className="flex h-11 items-center justify-center rounded-xl bg-brand-500 text-sm font-semibold text-white">Daftar</Link>
-            </div>
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
+        <div className="hidden bg-brand-500 text-white sm:block">
+          <div className="container flex h-8 items-center justify-between text-xs">
+            <p>🎯 Belajar 20 menit sehari sudah cukup untuk progres yang konsisten.</p>
+            <nav aria-label="Tautan akun" className="flex items-center gap-4">
+              <Link href="/career" className="hover:underline focus-visible:underline focus-visible:outline-none">Untuk Perusahaan</Link>
+              <Link href="/akun" className="hover:underline focus-visible:underline focus-visible:outline-none">Akun Saya</Link>
+            </nav>
           </div>
-        </nav>
-      )}
-    </header>
+        </div>
+
+        <div className="container flex h-16 items-center gap-4">
+          <Logo />
+
+          <nav aria-label="Navigasi utama" className="ml-4 hidden flex-1 lg:block">
+            <ul className="flex items-center gap-1">
+              {MAIN_NAV.map((item, i) => {
+                if (i === lessonIndex) return lessonDropdown;
+                if (i === practiceIndex) return practiceDropdown;
+                if (isGrouped(item.href) || item === OLD_JLPT) return null;
+                return navLink(item);
+              })}
+              {lessonIndex === -1 && lessonDropdown}
+              {practiceIndex === -1 && practiceDropdown}
+              <li key="other">
+                <NavDropdown label="Other" items={OTHER} pathname={pathname} align="right" />
+              </li>
+            </ul>
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            <InstallButton className="hidden md:inline-flex" />
+            <ThemeToggle />
+            <AuthButtons />
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
+              aria-expanded={open}
+              aria-controls="mobile-nav"
+              aria-label={open ? "Tutup menu" : "Buka menu"}
+              onClick={() => setOpen((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {open && (
+          <nav id="mobile-nav" aria-label="Navigasi seluler" className="animate-fade-in max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-surface lg:hidden">
+            <div className="container py-3">
+              <InstallButton className="mb-3 w-full justify-center py-2.5 md:hidden" />
+
+              <MobileGroup title="Pelajaran" items={LESSONS} pathname={pathname} />
+              <MobileGroup title="Latihan" items={PRACTICE} pathname={pathname} />
+              <MobileGroup title="Other" items={OTHER} pathname={pathname} />
+
+              <ul className="grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
+                {[...otherNav, ...ACCOUNT_NAV.filter((i) => !AUTH_HREFS.includes(i.href)), { href: "/akun", label: "Akun Saya", jp: "" }]
+                  .filter((item, idx, arr) => arr.findIndex((x) => x.href === item.href) === idx)
+                  .map((item) => {
+                    const active = isActive(pathname, item.href);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+                            active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
+                          )}
+                        >
+                          {item.label}
+                          {"jp" in item && item.jp && <span lang="ja" className="font-jp text-xs text-ink-muted">{item.jp}</span>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+              </ul>
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 sm:hidden">
+                <Link href="/login" className="flex h-11 items-center justify-center rounded-xl border border-line text-sm font-semibold text-ink">Masuk</Link>
+                <Link href="/register" className="flex h-11 items-center justify-center rounded-xl bg-brand-500 text-sm font-semibold text-white">Daftar</Link>
+              </div>
+            </div>
+          </nav>
+        )}
+      </header>
+    </LockCtx.Provider>
   );
 }

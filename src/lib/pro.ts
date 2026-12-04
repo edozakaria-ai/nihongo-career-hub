@@ -5,13 +5,24 @@ export const fmtDate = (iso: string | null | undefined): string =>
 export const daysLeft = (iso: string | null | undefined): number | null =>
   iso ? Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)) : null;
 
+/** Yang didapat akun Gratis (perlu akun untuk Flashcard) */
+export const FREE_FEATURES: string[] = [
+  "Kanji, Kotoba, Bunpou, Dokkai N5–N2",
+  "Kamus & Terjemah (furigana + suara)",
+  "Flashcard dasar: 10 kata Kotoba & Kanji per level (perlu akun gratis)",
+  "Komunitas dan lowongan kerja",
+];
+
 /**
  * Daftar benefit Pro — dipakai di halaman /pro dan kartu gerbang Pro.
  * ready: true = sudah bisa dipakai, false = tampil "Segera hadir".
  */
 export const PRO_FEATURES: { t: string; d: string; ready: boolean }[] = [
-  { t: "Dashboard belajar", d: "Progres belajar, kosakata harian, dan ringkasan hafalan dalam satu halaman", ready: true },
-  { t: "JLPT Real Test", d: "Simulasi dengan timer, skor per bagian, dan analisis kelemahan", ready: false },
+  { t: "JLPT Real Test", d: "Simulasi soal JLPT N5–N2", ready: true },
+  { t: "Flashcard penuh", d: "Semua kartu Kotoba & Kanji N5–N2, tanpa batas per level", ready: true },
+  { t: "Kosakata khusus", d: "Kosakata Industri, K3 / Safety, dan Keigo Praktis", ready: true },
+  { t: "Dashboard belajar", d: "Progres belajar, kosakata harian, dan ringkasan flashcard", ready: true },
+  { t: "Analisis kelemahan & riwayat skor", d: "Tahu topik mana yang perlu diulang", ready: false },
   { t: "Flashcard sinkron", d: "Progres tersimpan di akun, dek buatan sendiri", ready: false },
   { t: "Akses awal lowongan", d: "Lowongan baru tampil lebih dulu untuk Pro", ready: false },
   { t: "Profil Siap Kerja", d: "Badge kemampuan terverifikasi yang bisa dilihat perusahaan", ready: false },

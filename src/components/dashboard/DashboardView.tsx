@@ -12,8 +12,8 @@ import { loadSrs } from "@/lib/srs";
 
 type Stats = { streak: number; reviewed: number; newSeen: number; newPerDay: number; learned: number; due: number };
 
-/** Ringkasan hafalan (flashcard) — data nyata dari perangkat ini */
-function HafalanCard() {
+/** Ringkasan flashcard — data nyata dari perangkat ini */
+function FlashcardCard() {
   const [s, setS] = useState<Stats | null>(null);
 
   useEffect(() => {
@@ -44,9 +44,9 @@ function HafalanCard() {
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
           <span lang="ja" className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500 font-jp text-base text-white">復</span>
-          Hafalan hari ini
+          Flashcard hari ini
         </h2>
-        <Link href="/hafalan" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Buka →</Link>
+        <Link href="/flashcard" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Buka →</Link>
       </div>
 
       {!s ? (
@@ -63,14 +63,14 @@ function HafalanCard() {
             ))}
           </div>
           <Link
-            href="/hafalan"
+            href="/flashcard"
             className="mt-3 flex h-11 items-center justify-center rounded-xl bg-brand-500 text-sm font-semibold text-white transition-colors hover:bg-brand-600"
           >
-            {s.due > 0 ? `Ulangi ${s.due} kartu` : "Lanjut hafalan"}
+            {s.due > 0 ? `Ulangi ${s.due} kartu` : "Lanjut flashcard"}
           </Link>
         </>
       )}
-      <p className="mt-2 text-xs text-ink-muted">Data hafalan tersimpan di perangkat ini.</p>
+      <p className="mt-2 text-xs text-ink-muted">Data flashcard tersimpan di perangkat ini.</p>
     </section>
   );
 }
@@ -90,14 +90,14 @@ function Content() {
         <h1 className="mt-2 text-2xl font-extrabold text-ink sm:text-3xl">
           {name ? `Halo, ${name}` : "Halo"} <span lang="ja" className="font-jp text-base font-medium text-brand-600 dark:text-brand-300">こんにちは</span>
         </h1>
-        <p className="mt-1 text-ink-muted">Pantau progres belajar, kosakata harian, dan hafalan Anda di sini.</p>
+        <p className="mt-1 text-ink-muted">Pantau progres belajar, kosakata harian, dan flashcard Anda di sini.</p>
       </section>
 
       <ProgressOverview progress={DEMO_PROGRESS} />
 
       <div className="container grid gap-6 py-8 sm:py-10 lg:grid-cols-2 [&>*]:min-w-0">
         <DailyWord word={dailyWord} />
-        <HafalanCard />
+        <FlashcardCard />
       </div>
     </>
   );
@@ -105,7 +105,7 @@ function Content() {
 
 export default function DashboardView() {
   return (
-    <ProGate feature="Dashboard" description="Pantau progres belajar, kosakata harian, dan ringkasan hafalan Anda dalam satu halaman.">
+    <ProGate feature="Dashboard" description="Pantau progres belajar, kosakata harian, dan ringkasan flashcard Anda dalam satu halaman.">
       <Content />
     </ProGate>
   );

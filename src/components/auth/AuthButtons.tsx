@@ -50,7 +50,6 @@ export function AuthButtons() {
     <div className="flex items-center gap-2">
       <ProPill />
 
-      {/* Saat sesi sedang dicek: tempat kosong seukuran tombol (agar header tidak "loncat") */}
       {loading && <div className="hidden h-9 w-[150px] sm:block" aria-hidden="true" />}
 
       {!loading && !user && (
@@ -88,8 +87,8 @@ export function AuthButtons() {
               <Link href="/dashboard" onClick={() => setOpen(false)} className={item}>
                 📊 Dashboard
               </Link>
-              <Link href="/hafalan" onClick={() => setOpen(false)} className={item}>
-                📚 Hafalan
+              <Link href="/flashcard" onClick={() => setOpen(false)} className={item}>
+                📚 Flashcard
               </Link>
               <button
                 type="button"

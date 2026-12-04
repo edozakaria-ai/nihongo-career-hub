@@ -1,9 +1,9 @@
-import Link from "next/link";
-import { MAIN_NAV } from "@/lib/constants";
+"use client";
 
-// Alamat "Latihan JLPT" diambil otomatis dari menu utama (sama seperti di Header)
-const OLD_JLPT = MAIN_NAV.find((i) => /latihan|jlpt/i.test(i.label));
-const JLPT_HREF = OLD_JLPT?.href ?? "/latihan";
+import Link from "next/link";
+import { JLPT_HREF } from "@/lib/akses";
+import { usePro } from "@/components/pro/usePro";
+import { LockIcon } from "@/components/pro/LockIcon";
 
 const LESSONS = [
   { href: "/kanji", jp: "漢", label: "Kanji", desc: "Huruf kanji N5–N2", color: "bg-emerald-500" },
@@ -13,12 +13,15 @@ const LESSONS = [
 ];
 
 const PRACTICE = [
-  { href: JLPT_HREF, jp: "試", label: "Latihan JLPT", desc: "Uji kemampuan Anda", color: "bg-brand-500" },
-  { href: "/hafalan", jp: "復", label: "Hafalan", desc: "Flashcard pintar harian", color: "bg-indigo-500" },
+  { href: JLPT_HREF, jp: "試", label: "JLPT Real Test", desc: "Simulasi soal JLPT N5–N2", color: "bg-brand-500", pro: true },
+  { href: "/flashcard", jp: "復", label: "Flashcard", desc: "Hafalan kartu pintar harian", color: "bg-indigo-500", pro: false },
 ];
 
 /** Satu bagian "Mulai belajar" — menggantikan pemilih level + kisi modul yang lama */
 export function StartLearning() {
+  const { isPro, loading } = usePro();
+  const noPro = !loading && !isPro;
+
   return (
     <section id="mulai-belajar" className="container scroll-mt-24 py-10 sm:py-14">
       <div className="flex items-end justify-between gap-3">
@@ -58,7 +61,10 @@ export function StartLearning() {
               {p.jp}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-base font-extrabold text-ink">{p.label}</span>
+              <span className="flex items-center gap-1.5 text-base font-extrabold text-ink">
+                {p.label}
+                {p.pro && noPro && <LockIcon className="h-4 w-4" />}
+              </span>
               <span className="block text-sm text-ink-muted">{p.desc}</span>
             </span>
             <span className="shrink-0 text-sm font-semibold text-brand-600 opacity-70 transition-opacity group-hover:opacity-100 dark:text-brand-300">Buka →</span>

@@ -5,24 +5,7 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
 import { usePro, setProPreview } from "@/components/pro/usePro";
 import { RedeemCode } from "@/components/pro/RedeemCode";
-import { daysLeft, fmtDate } from "@/lib/pro";
-
-const FREE = [
-  "Kanji, Kotoba, Bunpou, Dokkai N5–N2",
-  "Kamus & Terjemah (furigana + suara)",
-  "Latihan JLPT dasar",
-  "Flashcard dasar (tersimpan di perangkat)",
-  "Kosakata Industri, K3, dan Keigo",
-  "Komunitas dan lowongan kerja",
-];
-
-const PRO = [
-  { t: "JLPT Real Test", d: "Simulasi dengan timer, skor per bagian, dan analisis kelemahan" },
-  { t: "Flashcard sinkron", d: "Progres tersimpan di akun, dek buatan sendiri" },
-  { t: "Akses awal lowongan", d: "Lowongan baru tampil lebih dulu untuk Pro" },
-  { t: "Profil Siap Kerja", d: "Badge kemampuan terverifikasi yang bisa dilihat perusahaan" },
-  { t: "Pembuat CV Jepang", d: "Rirekisho & shokumu keirekisho dalam PDF" },
-];
+import { FREE_FEATURES, PRO_FEATURES, daysLeft, fmtDate } from "@/lib/pro";
 
 type ServerStatus = { active: boolean; staff: boolean; until: string | null };
 
@@ -52,9 +35,7 @@ export default function ProPage() {
         <h1 className="mt-2 text-2xl font-extrabold text-ink sm:text-4xl">
           Nihongo Career Hub <span className="text-amber-500">Pro</span>
         </h1>
-        <p className="mt-2 max-w-2xl text-ink-muted">
-          Belajar lebih terarah dan buktikan kemampuan bahasa Jepang Anda kepada perusahaan.
-        </p>
+        <p className="mt-2 max-w-2xl text-ink-muted">Belajar lebih terarah dan buktikan kemampuan bahasa Jepang Anda kepada perusahaan.</p>
       </section>
 
       {/* Status */}
@@ -82,9 +63,7 @@ export default function ProPage() {
                 <p className="text-xl font-extrabold text-ink">Akun Gratis</p>
               )}
               {info?.realActive && !info.staff && (
-                <p className="text-sm text-ink-muted">
-                  {info.until ? `Berlaku sampai ${fmtDate(info.until)} (${left} hari lagi)` : "Tanpa batas waktu"}
-                </p>
+                <p className="text-sm text-ink-muted">{info.until ? `Berlaku sampai ${fmtDate(info.until)} (${left} hari lagi)` : "Tanpa batas waktu"}</p>
               )}
             </div>
             {server && (
@@ -102,7 +81,7 @@ export default function ProPage() {
           <h2 className="text-lg font-extrabold text-ink">Gratis</h2>
           <p className="text-xs text-ink-muted">Selalu gratis</p>
           <ul className="mt-3 space-y-2">
-            {FREE.map((f) => (
+            {FREE_FEATURES.map((f) => (
               <li key={f} className="flex gap-2 text-sm text-ink">
                 <span className="text-emerald-500">✓</span>
                 <span>{f}</span>
@@ -113,21 +92,22 @@ export default function ProPage() {
 
         <div className="rounded-2xl border-2 border-amber-400/60 bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-extrabold text-ink">Pro</h2>
-          <p className="text-xs text-ink-muted">Harga diumumkan menjelang peluncuran</p>
+          <p className="text-xs text-ink-muted">Semua fitur Gratis, ditambah:</p>
           <ul className="mt-3 space-y-3">
-            {PRO.map((f) => (
+            {PRO_FEATURES.map((f) => (
               <li key={f.t} className="flex gap-2 text-sm">
-                <span className="text-amber-500">★</span>
+                <span className={f.ready ? "text-emerald-500" : "text-amber-500"}>{f.ready ? "✓" : "★"}</span>
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                     {f.t}
-                    <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">Segera hadir</span>
+                    {!f.ready && <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">Segera hadir</span>}
                   </span>
                   <span className="block text-ink-muted">{f.d}</span>
                 </span>
               </li>
             ))}
           </ul>
+          <p className="mt-4 text-xs text-ink-muted">Harga diumumkan menjelang peluncuran.</p>
         </div>
       </section>
 

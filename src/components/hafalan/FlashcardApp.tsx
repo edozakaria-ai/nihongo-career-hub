@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import * as DATA from "@/data";
 import { KOSAKATA_INDUSTRI } from "@/data/kerja/kosakata-industri";
 import {
@@ -15,6 +16,9 @@ import {
   schedule,
   toggleSaved,
 } from "@/lib/srs";
+import { usePro } from "@/components/pro/usePro";
+import { LockIcon } from "@/components/pro/LockIcon";
+import { FREE_CARDS_PER_LEVEL } from "@/lib/akses";
 
 /* ================= Data kartu ================= */
 
@@ -137,11 +141,11 @@ function savedDeck(): Card[] {
 
 /* ================= Tampilan pembantu ================= */
 
-const DECKS: { key: DeckKey; jp: string; label: string; desc: string; color: string }[] = [
-  { key: "kotoba", jp: "言", label: "Kotoba", desc: "Kosakata JLPT", color: "bg-sky-500" },
-  { key: "kanji", jp: "漢", label: "Kanji", desc: "Huruf kanji JLPT", color: "bg-emerald-500" },
-  { key: "industri", jp: "工", label: "Kosakata Industri", desc: "Istilah pabrik & kerja", color: "bg-orange-500" },
-  { key: "saved", jp: "★", label: "Tersimpan", desc: "Kata pilihan Anda", color: "bg-violet-500" },
+const DECKS: { key: DeckKey; jp: string; label: string; color: string; pro: boolean }[] = [
+  { key: "kotoba", jp: "言", label: "Kotoba", color: "bg-sky-500", pro: false },
+  { key: "kanji", jp: "漢", label: "Kanji", color: "bg-emerald-500", pro: false },
+  { key: "industri", jp: "工", label: "Kosakata Industri", color: "bg-orange-500", pro: true },
+  { key: "saved", jp: "★", label: "Tersimpan", color: "bg-violet-500", pro: true },
 ];
 
 const LEVELS: LevelKey[] = ["all", "N5", "N4", "N3", "N2"];
@@ -158,6 +162,8 @@ const RATINGS: { r: Rating; label: string; key: string; cls: string }[] = [
   { r: 2, label: "Bisa", key: "3", cls: "border-emerald-500/50 text-emerald-600 hover:bg-emerald-500 dark:text-emerald-300" },
   { r: 3, label: "Mudah", key: "4", cls: "border-sky-500/50 text-sky-600 hover:bg-sky-500 dark:text-sky-300" },
 ];
+
+const UPGRADE_HREF = "/pro/akses?fitur=flashcard-pro&dari=%2Fflashcard";
 
 // Contoh kalimat dengan format {漢字|かんじ} → furigana
 function Furigana({ text }: { text: string }) {
@@ -187,9 +193,66 @@ function speak(text: string) {
   window.speechSynthesis.speak(u);
 }
 
+/* ================= Akses: belum masuk → ajak masuk ================= */
+
+function LoginWall() {
+  return (
+    <div className="mx-auto max-w-2xl rounded-3xl border border-amber-500/40 bg-gradient-to-br from-amber-400/15 via-brand-500/5 to-transparent p-5 sm:p-8">
+      <div className="flex items-center gap-3">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400/25">
+          <LockIcon className="h-7 w-7" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Khusus anggota</p>
+          <h2 className="text-2xl font-extrabold text-ink">Masuk untuk memakai Flashcard</h2>
+        </div>
+      </div>
+      <p className="mt-4 text-ink-muted">Daftar akun gratis untuk mulai menghafal dengan pengulangan berjarak — progres Anda tercatat otomatis.</p>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <p className="font-extrabold text-ink">Akun Gratis</p>
+          <ul className="mt-2 space-y-1.5 text-sm text-ink-muted">
+            <li className="flex gap-2"><span className="text-emerald-500">✓</span> {FREE_CARDS_PER_LEVEL} kartu Kotoba per level</li>
+            <li className="flex gap-2"><span className="text-emerald-500">✓</span> {FREE_CARDS_PER_LEVEL} kartu Kanji per level</li>
+            <li className="flex gap-2"><span className="text-emerald-500">✓</span> Level N5 – N2</li>
+          </ul>
+        </div>
+        <div className="rounded-2xl border-2 border-amber-400/60 bg-surface p-4">
+          <p className="font-extrabold text-ink">Pro <span className="text-amber-500">★</span></p>
+          <ul className="mt-2 space-y-1.5 text-sm text-ink-muted">
+            <li className="flex gap-2"><span className="text-amber-500">★</span> Semua kartu Kotoba &amp; Kanji</li>
+            <li className="flex gap-2"><span className="text-amber-500">★</span> Flashcard Kosakata Industri</li>
+            <li className="flex gap-2"><span className="text-amber-500">★</span> Dek ⭐ Tersimpan</li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-2 sm:grid-cols-2">
+        <Link href="/register" className="flex h-12 items-center justify-center rounded-xl bg-brand-500 font-semibold text-white transition-colors hover:bg-brand-600">
+          Daftar gratis
+        </Link>
+        <Link href="/login?next=/flashcard" className="flex h-12 items-center justify-center rounded-xl border border-line font-semibold text-ink transition-colors hover:border-brand-500">
+          Masuk
+        </Link>
+      </div>
+      <p className="mt-4 text-center text-sm">
+        <Link href="/pro" className="font-semibold text-brand-600 hover:underline dark:text-brand-300">Pelajari Pro →</Link>
+      </p>
+    </div>
+  );
+}
+
 /* ================= Komponen utama ================= */
 
 export default function FlashcardApp() {
+  const { user, loading, isPro } = usePro();
+  if (loading) return <div className="h-96 animate-pulse rounded-2xl border border-line bg-surface-muted" />;
+  if (!user) return <LoginWall />;
+  return <FlashcardInner isPro={isPro} />;
+}
+
+function FlashcardInner({ isPro }: { isPro: boolean }) {
   const [mounted, setMounted] = useState(false);
   const [srs, setSrs] = useState<SrsData | null>(null);
   const [deck, setDeck] = useState<DeckKey>("kotoba");
@@ -224,11 +287,42 @@ export default function FlashcardApp() {
     [],
   );
 
-  const deckCards = useMemo<Card[]>(() => {
-    const base = deck === "saved" ? savedDeck() : decks[deck];
-    return level === "all" ? base : base.filter((c) => c.level === level);
+  // Akun Gratis: hanya N kartu pertama per level untuk Kotoba & Kanji
+  const limitedIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const key of ["kotoba", "kanji"] as const) {
+      const per: Record<string, number> = {};
+      for (const c of decks[key]) {
+        const lv = c.level || "-";
+        per[lv] = (per[lv] ?? 0) + 1;
+        if (per[lv] <= FREE_CARDS_PER_LEVEL) set.add(c.id);
+      }
+    }
+    return set;
+  }, [decks]);
+
+  const limitedCount = useMemo(
+    () => ({
+      kotoba: decks.kotoba.filter((c) => limitedIds.has(c.id)).length,
+      kanji: decks.kanji.filter((c) => limitedIds.has(c.id)).length,
+    }),
+    [decks, limitedIds],
+  );
+
+  const savedList = useMemo(
+    () => savedDeck(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deck, level, decks, savedVersion, mounted]);
+    [savedVersion, mounted],
+  );
+
+  const deckLocked = !isPro && (deck === "industri" || deck === "saved");
+
+  const deckCards = useMemo<Card[]>(() => {
+    if (deckLocked) return [];
+    const base = deck === "saved" ? savedList : decks[deck];
+    const allowed = isPro ? base : base.filter((c) => limitedIds.has(c.id));
+    return level === "all" ? allowed : allowed.filter((c) => c.level === level);
+  }, [deck, level, decks, savedList, isPro, deckLocked, limitedIds]);
 
   const newLeft = srs ? Math.max(0, srs.settings.newPerDay - srs.daily.newSeen) : 0;
 
@@ -359,9 +453,7 @@ export default function FlashcardApp() {
           >
             ← Keluar
           </button>
-          <span className="text-sm tabular-nums text-ink-muted">
-            {queue.length} tersisa
-          </span>
+          <span className="text-sm tabular-nums text-ink-muted">{queue.length} tersisa</span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted">
           <div className="h-full bg-brand-500 transition-all" style={{ width: `${total ? (doneCount / total) * 100 : 0}%` }} />
@@ -388,7 +480,7 @@ export default function FlashcardApp() {
               )}
               {isNew && <span className="rounded-md bg-brand-500/15 px-2 py-0.5 text-xs font-semibold text-brand-600 dark:text-brand-300">Baru</span>}
             </span>
-            {flipped && current.deck !== "saved" && (
+            {flipped && isPro && current.deck !== "saved" && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -506,9 +598,27 @@ export default function FlashcardApp() {
   /* ---------- Halaman awal ---------- */
   const sessionSize = counts.due + Math.min(counts.fresh, newLeft);
   const progressPct = Math.min(100, (srs.daily.newSeen / Math.max(1, srs.settings.newPerDay)) * 100);
+  const limitedOf = (k: DeckKey) => (k === "kotoba" ? limitedCount.kotoba : k === "kanji" ? limitedCount.kanji : 0);
 
   return (
     <div>
+      {/* Info akun Gratis */}
+      {!isPro && (
+        <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-400/10 p-4">
+          <div className="min-w-0 text-sm">
+            <p className="flex items-center gap-2 font-bold text-ink">
+              <LockIcon /> Akun Gratis: {FREE_CARDS_PER_LEVEL} kartu per level
+            </p>
+            <p className="mt-1 text-ink-muted">
+              Kotoba &amp; Kanji dibatasi {FREE_CARDS_PER_LEVEL} kartu tiap level. Dengan <b className="text-ink">Pro</b>: semua kartu N5–N2, flashcard Kosakata Industri, dan dek ⭐ Tersimpan.
+            </p>
+          </div>
+          <Link href={UPGRADE_HREF} className="flex h-10 shrink-0 items-center rounded-xl bg-amber-400 px-5 text-sm font-extrabold text-black transition-colors hover:bg-amber-300">
+            ★ Aktifkan Pro
+          </Link>
+        </section>
+      )}
+
       {/* Ringkasan hari ini */}
       <section className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
@@ -531,9 +641,17 @@ export default function FlashcardApp() {
       <h2 className="mt-8 text-lg font-bold text-ink">1. Pilih dek</h2>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {DECKS.map((d) => {
-          const n = d.key === "saved" ? savedDeck().length : decks[d.key].length;
+          const total = d.key === "saved" ? savedList.length : decks[d.key].length;
+          const lockedDeck = !isPro && d.pro;
           const active = deck === d.key;
-          const disabled = n === 0;
+          const disabled = !lockedDeck && total === 0;
+          const sub = lockedDeck
+            ? "Khusus Pro"
+            : !isPro
+            ? `${limitedOf(d.key)} dari ${total} kartu`
+            : d.key === "saved" && total === 0
+            ? "Belum ada kata"
+            : `${total} kartu`;
           return (
             <button
               key={d.key}
@@ -548,8 +666,11 @@ export default function FlashcardApp() {
                 {d.jp}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-bold text-ink">{d.label}</span>
-                <span className="block text-xs text-ink-muted">{disabled && d.key === "saved" ? "Belum ada kata" : `${n} kartu`}</span>
+                <span className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                  <span className="truncate">{d.label}</span>
+                  {lockedDeck && <LockIcon />}
+                </span>
+                <span className={`block text-xs ${lockedDeck ? "font-semibold text-amber-600 dark:text-amber-400" : "text-ink-muted"}`}>{sub}</span>
               </span>
             </button>
           );
@@ -616,33 +737,50 @@ export default function FlashcardApp() {
       </div>
 
       {/* Mulai */}
-      <section className="mt-6 rounded-2xl border border-brand-500/30 bg-brand-500/5 p-4 sm:p-5">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div>
-            <p className="text-2xl font-extrabold tabular-nums text-rose-500">{counts.due}</p>
-            <p className="text-xs text-ink-muted">Perlu diulang</p>
+      {deckLocked ? (
+        <section className="mt-6 rounded-2xl border border-amber-400/60 bg-amber-400/10 p-5 text-center sm:p-6">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/25">
+            <LockIcon className="h-6 w-6" />
+          </span>
+          <h3 className="mt-3 text-lg font-extrabold text-ink">{deck === "industri" ? "Flashcard Kosakata Industri" : "Dek ⭐ Tersimpan"} khusus Pro</h3>
+          <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">
+            {deck === "industri"
+              ? "Hafalkan istilah produksi, maintenance, QC, gudang, K3, dan printing dengan contoh kalimat berfurigana."
+              : "Simpan kata dari Kamus & Terjemah dengan ☆, lalu hafalkan di dek pribadi Anda."}
+          </p>
+          <Link href={UPGRADE_HREF} className="mx-auto mt-4 flex h-11 w-fit items-center rounded-xl bg-amber-400 px-6 text-sm font-extrabold text-black transition-colors hover:bg-amber-300">
+            ★ Aktifkan Pro
+          </Link>
+        </section>
+      ) : (
+        <section className="mt-6 rounded-2xl border border-brand-500/30 bg-brand-500/5 p-4 sm:p-5">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div>
+              <p className="text-2xl font-extrabold tabular-nums text-rose-500">{counts.due}</p>
+              <p className="text-xs text-ink-muted">Perlu diulang</p>
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold tabular-nums text-sky-500">{Math.min(counts.fresh, newLeft)}</p>
+              <p className="text-xs text-ink-muted">Kartu baru</p>
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold tabular-nums text-emerald-500">{counts.learned}</p>
+              <p className="text-xs text-ink-muted">Sudah dipelajari</p>
+            </div>
           </div>
-          <div>
-            <p className="text-2xl font-extrabold tabular-nums text-sky-500">{Math.min(counts.fresh, newLeft)}</p>
-            <p className="text-xs text-ink-muted">Kartu baru</p>
-          </div>
-          <div>
-            <p className="text-2xl font-extrabold tabular-nums text-emerald-500">{counts.learned}</p>
-            <p className="text-xs text-ink-muted">Sudah dipelajari</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          disabled={sessionSize === 0}
-          onClick={startSession}
-          className="mt-4 h-12 w-full rounded-xl bg-brand-500 font-semibold text-white transition-colors hover:bg-brand-600 disabled:opacity-40"
-        >
-          {sessionSize > 0 ? `Mulai belajar (${sessionSize} kartu)` : deckCards.length === 0 ? "Tidak ada kartu di pilihan ini" : "Selesai untuk hari ini 🎉"}
-        </button>
-        {sessionSize === 0 && deckCards.length > 0 && (
-          <p className="mt-2 text-center text-xs text-ink-muted">Kembali besok, atau naikkan jumlah kartu baru per hari.</p>
-        )}
-      </section>
+          <button
+            type="button"
+            disabled={sessionSize === 0}
+            onClick={startSession}
+            className="mt-4 h-12 w-full rounded-xl bg-brand-500 font-semibold text-white transition-colors hover:bg-brand-600 disabled:opacity-40"
+          >
+            {sessionSize > 0 ? `Mulai belajar (${sessionSize} kartu)` : deckCards.length === 0 ? "Tidak ada kartu di pilihan ini" : "Selesai untuk hari ini 🎉"}
+          </button>
+          {sessionSize === 0 && deckCards.length > 0 && (
+            <p className="mt-2 text-center text-xs text-ink-muted">Kembali besok, atau naikkan jumlah kartu baru per hari.</p>
+          )}
+        </section>
+      )}
 
       <p className="mt-4 text-xs text-ink-muted">
         Progres disimpan di browser perangkat ini. Kata yang sering lupa akan muncul lebih sering; yang sudah hafal muncul makin jarang.
