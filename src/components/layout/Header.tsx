@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ACCOUNT_NAV, MAIN_NAV } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { JLPT_HREF } from "@/lib/akses";
+import { JLPT_HOME_HREF, MINI_TEST_HREF, REAL_TEST_HREF } from "@/lib/akses";
 import { AuthButtons } from "@/components/auth/AuthButtons";
 import { usePro } from "@/components/pro/usePro";
 import { RouteLock } from "@/components/pro/RouteLock";
@@ -28,15 +28,25 @@ const LESSONS: MenuItem[] = [
   { href: "/kotoba", label: "Kotoba", jp: "言", desc: "Kosakata & kosakata kerja", color: "bg-sky-500" },
   { href: "/bunpou", label: "Bunpou", jp: "文", desc: "Pola tata bahasa", color: "bg-amber-500" },
   { href: "/dokkai", label: "Dokkai", jp: "読", desc: "Latihan membaca", color: "bg-rose-500" },
+  { href: "/flashcard", label: "Flashcard", jp: "復", desc: "Hafalan kartu pintar harian", color: "bg-indigo-500" },
   { href: "/terjemah", label: "Terjemah", jp: "訳", desc: "Kamus & terjemah kalimat", color: "bg-violet-500" },
 ];
 
-// ===== Menu "Latihan" =====
+// ===== Menu "Simulasi Test" =====
 const OLD_JLPT = MAIN_NAV.find((i) => /latihan|jlpt/i.test(i.label));
 
-const PRACTICE: MenuItem[] = [
-  { href: JLPT_HREF, label: "JLPT Real Test", jp: "試", desc: "Simulasi soal JLPT N5–N2", color: "bg-brand-500", pro: true },
-  { href: "/flashcard", label: "Flashcard", jp: "復", desc: "Hafalan kartu pintar harian", color: "bg-indigo-500" },
+const SIMULASI: MenuItem[] = [
+  {
+    href: JLPT_HOME_HREF,
+    label: "JLPT Test",
+    jp: "試",
+    desc: "Mini Test & Real Test",
+    color: "bg-brand-500",
+    children: [
+      { href: MINI_TEST_HREF, label: "Mini Test", jp: "小", desc: "Gratis · latihan singkat", color: "bg-emerald-500" },
+      { href: REAL_TEST_HREF, label: "Real Test", jp: "本", desc: "Pro · timer & skor per bagian", color: "bg-amber-500", pro: true },
+    ],
+  },
 ];
 
 // ===== Menu "Other" =====
@@ -52,8 +62,9 @@ const OTHER: MenuItem[] = [
   { href: "/tentang", label: "About Us", jp: "私", desc: "Perkenalan, ketentuan, privasi", color: "bg-cyan-500", children: ABOUT },
 ];
 
-const flatHrefs = (items: MenuItem[]): string[] => items.flatMap((i) => (i.children ? flatHrefs(i.children) : [i.href]));
-const GROUPED_HREFS = [...flatHrefs(LESSONS), ...flatHrefs(PRACTICE), ...flatHrefs(OTHER)];
+// Alamat induk (mis. /simulasi/jlpt) ikut dihitung agar menu tetap menyala saat halaman induknya dibuka
+const flatHrefs = (items: MenuItem[]): string[] => items.flatMap((i) => (i.children ? [i.href, ...flatHrefs(i.children)] : [i.href]));
+const GROUPED_HREFS = [...flatHrefs(LESSONS), ...flatHrefs(SIMULASI), ...flatHrefs(OTHER)];
 const isGrouped = (href: string) => GROUPED_HREFS.includes(href);
 
 /* ---------- PWA ---------- */
@@ -132,7 +143,7 @@ const rowClass =
 
 function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string; chevron?: boolean }) {
   const noPro = useContext(LockCtx);
-  const on = item.children ? flatHrefs(item.children).some((h) => isActive(pathname, h)) : isActive(pathname, item.href);
+  const on = item.children ? flatHrefs(item.children).some((h) => isActive(pathname, h)) || isActive(pathname, item.href) : isActive(pathname, item.href);
   return (
     <>
       <span lang="ja" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-jp text-lg font-bold text-white", item.color)}>
@@ -154,7 +165,8 @@ function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string
   );
 }
 
-function SubMenu({ item, pathname }: { item: MenuItem; pathname: string }) {
+/** Baris dengan sub-menu: sub-menu terbuka ke samping saat kursor diarahkan (atau diklik) */
+function SubMenu({ item, pathname, side }: { item: MenuItem; pathname: string; side: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   return (
@@ -172,7 +184,7 @@ function SubMenu({ item, pathname }: { item: MenuItem; pathname: string }) {
         <MenuRow item={item} pathname={pathname} chevron />
       </button>
       {open && item.children && (
-        <div className="absolute right-full top-0 z-50 pr-2">
+        <div className={cn("absolute top-0 z-50", side === "left" ? "right-full pr-2" : "left-full pl-2")}>
           <div className="animate-fade-in w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
             {item.children.map((c) => (
               <Link
@@ -256,7 +268,8 @@ function NavDropdown({
           <div className="animate-fade-in w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
             {items.map((l) =>
               l.children ? (
-                <SubMenu key={`${l.label}-sub`} item={l} pathname={pathname} />
+                // menu di sisi kiri membuka sub-menu ke kanan; menu di sisi kanan membuka ke kiri
+                <SubMenu key={`${l.label}-sub`} item={l} pathname={pathname} side={align === "right" ? "left" : "right"} />
               ) : (
                 <Link
                   key={l.href}
@@ -331,7 +344,8 @@ export function Header() {
   const { isPro, loading: proLoading } = usePro();
 
   const lessonIndex = MAIN_NAV.findIndex((item) => LESSONS.some((l) => l.href === item.href));
-  const practiceIndex = OLD_JLPT ? MAIN_NAV.indexOf(OLD_JLPT) : -1;
+  // "Simulasi Test" menggantikan posisi menu "Latihan JLPT" yang lama
+  const simulasiIndex = OLD_JLPT ? MAIN_NAV.indexOf(OLD_JLPT) : -1;
   const otherNav = MAIN_NAV.filter((item) => !isGrouped(item.href) && item !== OLD_JLPT);
 
   useEffect(() => setOpen(false), [pathname]);
@@ -371,9 +385,9 @@ export function Header() {
       <NavDropdown label="Pelajaran" items={LESSONS} pathname={pathname} />
     </li>
   );
-  const practiceDropdown = (
-    <li key="latihan">
-      <NavDropdown label="Latihan" items={PRACTICE} pathname={pathname} />
+  const simulasiDropdown = (
+    <li key="simulasi">
+      <NavDropdown label="Simulasi Test" items={SIMULASI} pathname={pathname} />
     </li>
   );
 
@@ -400,12 +414,12 @@ export function Header() {
             <ul className="flex items-center gap-1">
               {MAIN_NAV.map((item, i) => {
                 if (i === lessonIndex) return lessonDropdown;
-                if (i === practiceIndex) return practiceDropdown;
+                if (i === simulasiIndex) return simulasiDropdown;
                 if (isGrouped(item.href) || item === OLD_JLPT) return null;
                 return navLink(item);
               })}
               {lessonIndex === -1 && lessonDropdown}
-              {practiceIndex === -1 && practiceDropdown}
+              {simulasiIndex === -1 && simulasiDropdown}
               <li key="other">
                 <NavDropdown label="Other" items={OTHER} pathname={pathname} align="right" />
               </li>
@@ -438,7 +452,7 @@ export function Header() {
               <InstallButton className="mb-3 w-full justify-center py-2.5 md:hidden" />
 
               <MobileGroup title="Pelajaran" items={LESSONS} pathname={pathname} />
-              <MobileGroup title="Latihan" items={PRACTICE} pathname={pathname} />
+              <MobileGroup title="Simulasi Test" items={SIMULASI} pathname={pathname} />
               <MobileGroup title="Other" items={OTHER} pathname={pathname} />
 
               <ul className="grid grid-cols-2 gap-1 border-t border-line pt-3 sm:grid-cols-3">
