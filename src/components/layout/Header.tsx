@@ -139,16 +139,18 @@ function InstallButton({ className }: { className?: string }) {
 
 /* ---------- Baris menu ---------- */
 const rowClass =
-  "flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+  "group flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors duration-200 hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
 
 function MenuRow({ item, pathname, chevron }: { item: MenuItem; pathname: string; chevron?: boolean }) {
   const noPro = useContext(LockCtx);
   const on = item.children ? flatHrefs(item.children).some((h) => isActive(pathname, h)) || isActive(pathname, item.href) : isActive(pathname, item.href);
   return (
     <>
-      <span lang="ja" className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-jp text-lg font-bold text-white", item.color)}>
-        {item.jp}
-      </span>
+      <span lang="ja"
+  className="flex w-16 shrink-0 items-center justify-center font-jp text-4xl font-normal leading-none text-[#D8D3CB] transition-colors duration-200 group-hover:text-[#EF7654]"
+>
+  {item.jp}
+</span>
       <span className="min-w-0 flex-1">
         <span className={cn("flex items-center gap-1.5 text-sm font-semibold", on ? "text-brand-600 dark:text-brand-300" : "text-ink")}>
           {item.label}
@@ -308,9 +310,11 @@ function MobileList({ title, items, pathname }: { title: string; items: MenuItem
                   active ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200" : "text-ink hover:bg-surface-muted",
                 )}
               >
-                <span lang="ja" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md font-jp text-sm text-white", l.color)}>
-                  {l.jp}
-                </span>
+               <span lang="ja"
+  className="flex w-10 shrink-0 items-center justify-center font-jp text-2xl font-normal text-[#D8D3CB]"
+>
+  {l.jp}
+</span>
                 <span className="min-w-0 truncate">{l.label}</span>
                 {l.pro && noPro && <LockIcon />}
               </Link>
