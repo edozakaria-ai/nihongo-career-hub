@@ -655,9 +655,11 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
       {compact && (
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
-            <span lang="ja" className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500 font-jp text-base text-white">
-              訳
-            </span>
+            <span lang="ja"
+  className="mr-2 font-jp text-4xl font-normal leading-none text-[#D8D3CB]"
+>
+  翻訳
+</span>
             Kamus & Terjemah
           </h2>
           <Link href="/terjemah" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">
