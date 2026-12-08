@@ -5,34 +5,32 @@ import { LatestJobsLive } from "@/components/home/LatestJobsLive";
 import { CommunityHighlights } from "@/components/home/CommunityHighlights";
 import TranslateBar from "@/components/translate/TranslateBar";
 import { pageMetadata } from "@/lib/seo";
+import styles from "./home-editorial.module.css";
 
 export const metadata: Metadata = pageMetadata({
   title: "Beranda",
-  description: "Belajar kanji, kotoba, bunpou, dan dokkai JLPT N5–N2 dalam Bahasa Indonesia, lalu temukan lowongan kerja berbahasa Jepang.",
+  description: "Belajar bahasa Jepang N5–N2 dan temukan peluang karier.",
   path: "/",
 });
 
-/**
- * Beranda dibuat ringkas: Hero → Kamus & Terjemah → Mulai belajar → Komunitas + Lowongan.
- * "Progres belajar" dan "Kosakata harian" dipindah ke /dashboard (fitur Pro).
- */
 export default function HomePage() {
   return (
-    <>
+    <main className={styles.home}>
       <Hero />
-
-      <section className="container py-8 sm:py-10">
+      <section className={`${styles.translate} container`} aria-label="Kamus dan terjemahan">
+        <div className={styles.sectionKicker}>01 / KAMUS & TERJEMAH</div>
         <TranslateBar compact />
       </section>
-
       <StartLearning />
-
-      <div className="border-t border-line bg-surface-muted/40">
-        <div className="container grid gap-8 py-10 sm:py-14 lg:grid-cols-2 [&>*]:min-w-0">
-          <CommunityHighlights />
-          <LatestJobsLive />
+      <section className={styles.updates} aria-label="Kabar komunitas dan karier">
+        <div className="container">
+          <div className={styles.sectionKicker}>03 / DARI KOMUNITAS & KARIER</div>
+          <div className={styles.updatesGrid}>
+            <div className={styles.feed}><CommunityHighlights /></div>
+            <div className={styles.feed}><LatestJobsLive /></div>
+          </div>
         </div>
-      </div>
-    </>
+      </section>
+    </main>
   );
 }
