@@ -59,9 +59,11 @@ export function CommunityHighlights() {
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
-          <span lang="ja" className="flex h-8 w-8 items-center justify-center rounded-lg bg-pink-500 font-jp text-base text-white">
-            仲
-          </span>
+          <span lang="ja"
+  className="mr-2 font-jp text-5xl font-normal leading-none text-[#D8D3CB]"
+>
+  仲
+</span>
           {mode === "populer" ? "Topik Populer" : "Topik Terbaru"}
         </h2>
         <Link href="/komunitas" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">
