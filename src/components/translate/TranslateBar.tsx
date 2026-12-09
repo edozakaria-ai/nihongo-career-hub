@@ -597,6 +597,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
 
   const dict = useMemo(() => searchDict(text), [text]);
   const furi = useFurigana(result, to === "ja");
+  const inputFuri = useFurigana(text, from === "ja");
   const showJapaneseCandidates = from === "ja" && to === "id";
 
   // Siapkan pembaca furigana sejak halaman dibuka agar saat hasil muncul sudah siap
@@ -802,6 +803,20 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
         </div>
       </div>
 
+      {from === "ja" && inputFuri && (
+  <div className="mt-4 rounded-xl border border-line bg-surface-muted p-4">
+    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+      読み方 · Furigana
+    </p>
+
+    <p
+      lang="ja"
+      className="whitespace-pre-wrap break-words font-jp text-lg leading-[2.8] text-ink"
+    >
+      <RubyText parts={inputFuri} />
+    </p>
+  </div>
+)}
       {mic.micError && <p className="mt-2 text-sm text-red-500">{mic.micError}</p>}
       <p className="mt-2 text-xs text-ink-muted">Terjemahan mesin — bisa kurang tepat untuk dokumen resmi.</p>
 
