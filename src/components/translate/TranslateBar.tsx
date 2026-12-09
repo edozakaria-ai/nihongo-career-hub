@@ -5,6 +5,7 @@ import Link from "next/link";
 import { VOCABULARY } from "@/data";
 import { KOSAKATA_INDUSTRI } from "@/data/kerja/kosakata-industri";
 import { loadSaved, toggleSaved } from "@/lib/srs";
+import JapaneseCandidates from "./JapaneseCandidates";
 
 /**
  * TranslateBar (dengan furigana otomatis) — cari kosakata (kamus lokal) + terjemah OTOMATIS saat mengetik.
@@ -596,6 +597,7 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
 
   const dict = useMemo(() => searchDict(text), [text]);
   const furi = useFurigana(result, to === "ja");
+  const showJapaneseCandidates = from === "ja" && to === "id";
 
   // Siapkan pembaca furigana sejak halaman dibuka agar saat hasil muncul sudah siap
   useEffect(() => {
