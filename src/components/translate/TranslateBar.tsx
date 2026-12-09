@@ -657,7 +657,8 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
       {compact && (
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
-            <span lang="ja"
+           <span
+  lang="ja"
   className="mr-2 font-jp text-4xl font-normal leading-none text-[#D8D3CB]"
 >
   翻訳
@@ -814,8 +815,6 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
 
 {/* Hasil kamus */}
 {dict.length > 0 && (
-      {/* Hasil kamus */}
-      {dict.length > 0 && (
         <div className="mt-4 border-t border-line pt-4">
           <p className="mb-2 text-sm font-bold text-ink">📖 Ditemukan di kamus</p>
           <ul className="grid gap-2 sm:grid-cols-2">
