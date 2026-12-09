@@ -804,6 +804,16 @@ export default function TranslateBar({ compact = false }: { compact?: boolean })
       {mic.micError && <p className="mt-2 text-sm text-red-500">{mic.micError}</p>}
       <p className="mt-2 text-xs text-ink-muted">Terjemahan mesin — bisa kurang tepat untuk dokumen resmi.</p>
 
+      {/* Pilihan kanji berdasarkan romaji atau hiragana */}
+<JapaneseCandidates
+  query={text}
+  enabled={showJapaneseCandidates}
+  entries={DICT}
+  onChoose={(word) => setText(word)}
+/>
+
+{/* Hasil kamus */}
+{dict.length > 0 && (
       {/* Hasil kamus */}
       {dict.length > 0 && (
         <div className="mt-4 border-t border-line pt-4">
