@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
 import { usePro } from "@/components/pro/usePro";
 
-type Level = "N5" | "N4";
+type Level = "N5" | "N4" | "N3";
 type Question = { id: string; position: number; category: string; prompt: string; stem: string; options: string[]; passage_title: string | null; passage_body: string | null };
 type Session = { found?: boolean; level?: string; session_id: string; deadline_at: string; question_count: number; questions: Question[]; answers?: { question_id: string; selected_index: number }[] };
 type Score = { total_correct: number; total_questions: number; scores: Record<string, number> };
